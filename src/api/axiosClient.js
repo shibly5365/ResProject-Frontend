@@ -31,6 +31,15 @@ export const axiosRefresh = axios.create({
   withCredentials: true,
 });
 
+axiosRefresh.interceptors.response.use(
+  (response) => {
+    return response;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
 /* ===============================
    REQUEST INTERCEPTOR
    Read token from Redux, NOT localStorage
@@ -42,6 +51,32 @@ axiosClient.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
+    const auth = store.getState().auth;
+    if (auth?.user?.internal_id && !config.headers["X-User-Id"]) {
+      config.headers["X-User-Id"] = auth.user.internal_id;
+    }
+let sessionRestaurantPublicId = null;
+
+try {
+  const sessionDetails = JSON.parse(
+    localStorage.getItem("session_details") || "null"
+  );
+
+  sessionRestaurantPublicId = sessionDetails?.restaurant_id || null;
+} catch (error) {
+  console.error("Failed to read restaurant session:", error);
+}
+
+// QR session public ID takes priority.
+// For non-QR/admin requests, retain the authenticated user's restaurant ID.
+const restaurantId =
+  sessionRestaurantPublicId || auth?.user?.restaurant_id || null;
+
+// Never overwrite an explicitly supplied header.
+if (restaurantId && !config.headers["X-Restaurant-Id"]) {
+  config.headers["X-Restaurant-Id"] = restaurantId;
+}
 
     return config;
   },

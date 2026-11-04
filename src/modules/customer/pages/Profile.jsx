@@ -30,11 +30,13 @@ import {
   updateUserProfile,
   updateMobileWithFirebase,
   createAddress,
-  checkMobileAvailability, 
+  checkMobileAvailability,
 } from "../../../store/slices/userProfileSlice";
 
 import { RecaptchaVerifier, signInWithPhoneNumber } from "firebase/auth";
 import { auth } from "../../../firebase/firebaseConfig";
+import { confirmLogout } from "../../../utils/confirmLogout";
+import toast from "react-hot-toast";
 
 export default function Profile() {
   const dispatch = useAppDispatch();
@@ -74,6 +76,7 @@ export default function Profile() {
   const [showOtp, setShowOtp] = useState(false);
   const [otp, setOtp] = useState("");
   const [confirmationResult, setConfirmationResult] = useState(null);
+  console.log('dishplay', displayUser);
 
   useEffect(() => {
     if (displayUser) {
@@ -207,8 +210,8 @@ export default function Profile() {
       } else {
         alert(
           error?.message ||
-            error?.detail ||
-            "Verification or update failed. Please try again.",
+          error?.detail ||
+          "Verification or update failed. Please try again.",
         );
       }
     } finally {
@@ -285,7 +288,18 @@ export default function Profile() {
     if (!profileFetched) dispatch(fetchUserProfile());
   }, [restaurantFetched, orderFetched, profileFetched, dispatch]);
 
-  const handleLogout = () => dispatch(logoutUser());
+
+  const handleLogout = () => {
+    confirmLogout(async () => {
+      try {
+        await dispatch(logoutUser()).unwrap();
+        navigate("/", { replace: true });
+      } catch (error) {
+        console.error("Logout failed:", error);
+        toast.error("Logout failed. Please try again.");
+      }
+    });
+  };
   const getErrorText = (err) => (Array.isArray(err) ? err[0] : err);
 
   const activeOrders =
@@ -310,6 +324,8 @@ export default function Profile() {
       return `${diffHours} hour${diffHours > 1 ? "s" : ""} ago`;
     return date.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
   };
+
+  console.log("orders", orders);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pb-28">
@@ -518,7 +534,7 @@ export default function Profile() {
                     {showOtp
                       ? "Verify & Save"
                       : editForm.mobile_number !==
-                          (displayUser.mobile_number || "").replace("+91", "")
+                        (displayUser.mobile_number || "").replace("+91", "")
                         ? "Send OTP & Save"
                         : "Save Changes"}
                   </>
@@ -980,12 +996,12 @@ export default function Profile() {
                           Operating Hours
                         </p>
                         <p className="text-xs text-gray-500 dark:text-gray-400">
-                          {restaurant.opening_time} - {restaurant.closing_time}
+                          {restaurant.openingTime} - {restaurant.closingTime}
                         </p>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full mt-1.5 inline-block ${restaurant.is_open ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"}`}
                         >
-                          {restaurant.is_open ? "Open Now" : "Closed"}
+                          {restaurant.isOpen ? "Open Now" : "Closed"}
                         </span>
                       </div>
                     </div>
@@ -1018,13 +1034,13 @@ export default function Profile() {
               <div className="space-y-4">
                 {orders.slice(0, 5).map((order) => (
                   <div
-                    key={order.order_id}
+                    key={order.publicId}
                     className="border-b border-gray-100 dark:border-gray-700 pb-4 last:border-0 last:pb-0"
                   >
                     <div className="flex justify-between items-start mb-2">
                       <div>
                         <div className="text-sm font-bold text-gray-900 dark:text-white">
-                          #{order.order_id.slice(-8)}
+                          #{order.publicId.slice(-8)}
                         </div>
                         <div className="flex items-center gap-2 mt-1">
                           <span className="text-xs text-gray-500 dark:text-gray-400">
@@ -1039,7 +1055,7 @@ export default function Profile() {
                       </div>
                       <div className="text-right">
                         <div className="text-sm font-bold text-gray-900 dark:text-white">
-                          ₹{order.total}
+                          ₹{Number(order.total?.$numberDecimal ?? order.total ?? 0).toFixed(2)}
                         </div>
                         <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                           {order.items?.length || 0} items
@@ -1047,7 +1063,7 @@ export default function Profile() {
                       </div>
                     </div>
                     <Link
-                      to={`/customer/orders/${order.order_id}`}
+                      to={`/customer/orders/${order.publicId}`}
                       className="inline-flex mt-1 text-xs font-medium text-purple-600 dark:text-purple-400 items-center gap-1 hover:underline"
                     >
                       View Details <ChevronRight className="w-3 h-3" />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -148,6 +148,7 @@ const OrderCard = ({ order, index }) => {
   const [expanded, setExpanded] = useState(false);
   const ts = order.timestamps;
 
+
   return (
     <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
       {/* Header */}
@@ -282,26 +283,226 @@ export default function TableBill() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [paymentQrs, setPaymentQrs] = useState([]);
+  const [qrError, setQrError] = useState("");
+  const [qrLoading, setQrLoading] = useState(false);
 
-  useEffect(() => {
+
+  const loadBill = useCallback(async () => {
     const id = tableId || localStorage.getItem("table_id");
+
     if (!id) {
       setError("No table selected.");
       setLoading(false);
       return;
     }
 
-    axiosClient
-      .get(`/order/waiter/table/${id}/checkout/`)
-      .then((res) => {
-        setData(res.data);
-        setLoading(false);
-      })
-      .catch((err) => {
-        setError(err?.response?.data?.detail || "Failed to load bill.");
-        setLoading(false);
+    setLoading(true);
+
+    try {
+      const { data: response } = await axiosClient.get(
+        `/order/waiter/table/${encodeURIComponent(id)}/checkout`
+      );
+
+      // Support either { table, session, summary, orders }
+      // or a standard API response { data: { ... } }.
+      const bill = response?.data ?? response;
+
+      if (!bill || typeof bill !== "object") {
+        throw new Error("Invalid bill response from server.");
+      }
+
+  
+
+      const rawOrders = Array.isArray(bill.orders) ? bill.orders : [];
+
+      setData({
+        ...bill,
+        table: {
+          table_number:
+            bill.table?.table_number ??
+            bill.table?.tableNumber ??
+            bill.tableNumber ??
+            id,
+          zone_name:
+            bill.table?.zone_name ??
+            bill.table?.zoneName ??
+            bill.zoneName ??
+            "—",
+        },
+        session: {
+          ...bill.session,
+          session_id:
+            bill.session?.session_id ??
+            bill.session?.publicId ??
+            bill.sessionId ??
+            "—",
+          started_at:
+            bill.session?.started_at ??
+            bill.session?.startedAt ??
+            null,
+          last_activity_at:
+            bill.session?.last_activity_at ??
+            bill.session?.lastActivityAt ??
+            bill.session?.startedAt ??
+            null,
+          status: bill.session?.status ?? "OPEN",
+        },
+        summary: {
+          orders_count: bill.summary?.orders_count ?? bill.order_count ?? rawOrders.length,
+          subtotal: bill.summary?.subtotal ?? bill.subtotal ?? 0,
+          tax: bill.summary?.tax ?? bill.tax ?? 0,
+          discount: bill.summary?.discount ?? bill.discount ?? 0,
+          total_items:
+            bill.summary?.total_items ??
+            bill.items?.reduce((sum, item) => sum + Number(item.quantity || 0), 0) ??
+            0,
+          grand_total: bill.summary?.grand_total ?? bill.total ?? 0,
+        },
+        orders: rawOrders.map((order) => ({
+          ...order,
+          id: order.id ?? order.order_id ?? order.publicId ?? order.public_id,
+
+          order_id:
+            order.order_id ??
+            order.id ??
+            order.publicId ??
+            order.public_id ??
+            order._id,
+          payment_status: order.payment_status ?? order.paymentStatus ?? "PENDING",
+          status: order.status ?? "CREATED",
+          items: (Array.isArray(order.items) ? order.items : []).map((item) => ({
+            ...item,
+            dish_id: item.dish_id ?? item.dishId ?? item.dishPublicId ?? item.dishName,
+            dish_name: item.dish_name ?? item.dishName ?? item.name ?? "Item",
+            quantity: Number(item.quantity ?? 0),
+            total_price: Number(item.total_price ?? item.totalPrice ?? 0),
+          })),
+          financials: {
+            subtotal: Number(order.financials?.subtotal ?? order.subtotal ?? 0),
+            tax: Number(order.financials?.tax ?? order.tax ?? 0),
+            discount: Number(order.financials?.discount ?? order.discount ?? 0),
+            total: Number(order.financials?.total ?? order.total ?? 0),
+          },
+          timestamps: {
+            created_at:
+              order.timestamps?.created_at ??
+              order.createdAt ??
+              order.created_at ??
+              null,
+            accepted_at: order.timestamps?.accepted_at ?? order.acceptedAt ?? null,
+            preparing_at: order.timestamps?.preparing_at ?? order.preparingAt ?? null,
+            ready_at: order.timestamps?.ready_at ?? order.readyAt ?? null,
+          },
+        })),
       });
+
+      setError(null);
+    } catch (err) {
+      console.error("LOAD TABLE BILL ERROR:", err.response?.data ?? err);
+
+      setError(
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err.message ||
+        "Failed to load bill."
+      );
+    } finally {
+      setLoading(false);
+    }
   }, [tableId]);
+
+
+  useEffect(() => { loadBill(); }, [loadBill]);
+
+
+
+  const createPaymentQrs = async () => {
+    setQrLoading(true);
+    setQrError("");
+    setPaymentQrs([]);
+
+    try {
+      const safeOrders = Array.isArray(orders) ? orders : [];
+
+      if (safeOrders.length === 0) {
+        throw new Error("There are no orders available for this table.");
+      }
+
+      const unpaid = safeOrders.filter(
+        (order) => order.payment_status !== "PAID"
+      );
+
+      if (unpaid.length === 0) {
+        throw new Error("All orders have already been paid.");
+      }
+
+      // Allow payment only for READY or COMPLETED orders.
+      const notReady = unpaid.filter(
+        (order) => !["READY", "COMPLETED"].includes(order.status)
+      );
+
+      if (notReady.length > 0) {
+        const orderIds = notReady
+          .map((order) => order.order_id ?? order.id)
+          .join(", ");
+
+        throw new Error(
+          `These orders are not ready for payment: ${orderIds}.`
+        );
+      }
+
+      const created = [];
+
+      for (const order of unpaid) {
+        const orderId = order.order_id ?? order.id;
+
+        if (!orderId) {
+          throw new Error("Order ID is missing. Please reload the bill.");
+        }
+
+        const { data: qr } = await axiosClient.post(
+          `/payments/waiter/orders/${encodeURIComponent(orderId)}/qr`
+        );
+
+        created.push({
+          ...qr,
+          order_id: orderId,
+        });
+
+        setPaymentQrs([...created]);
+      }
+    } catch (err) {
+      setQrError(
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err.message ||
+        "Could not create payment QR codes."
+      );
+    } finally {
+      setQrLoading(false);
+    }
+  };
+
+
+
+  useEffect(() => {
+    if (!paymentQrs.length) return undefined;
+    const timer = window.setInterval(async () => {
+      for (const qr of paymentQrs) {
+        try {
+          const { data: status } = await axiosClient.post(`/payments/waiter/orders/${qr.order_id}/qr/verify/`);
+          if (status.payment_status === "PAID") {
+            setPaymentQrs((current) => current.filter((item) => item.order_id !== qr.order_id));
+            await loadBill();
+          }
+        } catch {
+          // Pending payments remain outstanding and are checked again.
+        }
+      }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [paymentQrs, loadBill]);
 
   // ── Loading ──
   if (loading) {
@@ -386,11 +587,10 @@ export default function TableBill() {
 
           {/* Session status chip */}
           <span
-            className={`flex-shrink-0 px-2 py-1 rounded-lg text-[9px] font-bold ${
-              session.status === "OPEN"
-                ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-            }`}
+            className={`flex-shrink-0 px-2 py-1 rounded-lg text-[9px] font-bold ${session.status === "OPEN"
+              ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300"
+              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+              }`}
           >
             {session.status}
           </span>
@@ -536,6 +736,25 @@ export default function TableBill() {
       </div>
 
       {/* ── Bottom Action Bar ── */}
+      {paymentQrs.length > 0 && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/70 p-4">
+          <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 dark:bg-slate-900">
+            <div className="mb-4 flex items-center justify-between">
+              <div><h2 className="font-bold text-slate-900 dark:text-white">UPI payment QR</h2><p className="text-xs text-slate-500">Each QR pays one served order.</p></div>
+              <button onClick={() => setPaymentQrs([])} aria-label="Close QR codes" className="rounded-lg p-2 text-slate-500">×</button>
+            </div>
+            <div className="space-y-4">
+              {paymentQrs.map((qr) => (
+                <div key={qr.order_id} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                  <img src={qr.qr_image_url} alt={`Razorpay QR for order ${qr.order_id}`} className="h-28 w-28 rounded-lg border bg-white p-1" />
+                  <div><p className="text-xs font-bold text-slate-900 dark:text-white">{qr.order_id}</p><p className="text-sm font-semibold text-violet-700">{qr.currency} {fmt(qr.amount)}</p><p className="text-xs text-amber-700">Awaiting verified payment</p></div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="fixed bottom-0 left-0 right-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-t border-slate-200/50 dark:border-slate-800/50 px-3 py-3 safe-area-inset-bottom">
         <div className="flex gap-2.5">
           <button
@@ -545,13 +764,15 @@ export default function TableBill() {
             Back
           </button>
           <button
-            disabled={pendingTotal <= 0}
+            disabled={pendingTotal <= 0 || qrLoading}
+            onClick={createPaymentQrs}
             className="flex-1 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 text-white font-bold text-sm shadow-lg shadow-purple-500/30 active:scale-95 transition-transform disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             <Banknote className="w-4 h-4" />
-            Collect {fmt(pendingTotal)}
+            {qrLoading ? "Creating QR…" : `Create UPI QR · ${fmt(pendingTotal)}`}
           </button>
         </div>
+        {qrError && <p className="max-w-xl mx-auto pt-2 text-center text-xs text-rose-600">{qrError}</p>}
       </div>
     </div>
   );

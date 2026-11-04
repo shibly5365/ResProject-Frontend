@@ -35,28 +35,28 @@ import {
   Search, Plus, Loader2, X, ChevronDown, SlidersHorizontal,
   CheckCircle2, AlertCircle, MapPin, Users, Pencil, Save,
   ToggleLeft, ToggleRight, QrCode, Trash2, Clock, Calendar,
-  RefreshCw, User, Hash, ShoppingBag, ExternalLink,ReceiptText
+  RefreshCw, User, Hash, ShoppingBag, ExternalLink, ReceiptText
 } from "lucide-react";
 
 /* ================================================================
    CONSTANTS
 ================================================================ */
 const TABLE_TYPES = [
-  { value: "standard",  label: "Standard Table", icon: "🪑" },
-  { value: "counter",   label: "Counter Table",  icon: "🍽️" },
-  { value: "delivery",  label: "Delivery",       icon: "📦" },
+  { value: "standard", label: "Standard Table", icon: "🪑" },
+  { value: "counter", label: "Counter Table", icon: "🍽️" },
+  { value: "delivery", label: "Delivery", icon: "📦" },
 ];
 
 const STATUS_OPTS = [
-  { value: "",          label: "All" },
+  { value: "", label: "All" },
   { value: "available", label: "✅ Available" },
-  { value: "occupied",  label: "🔴 Occupied" },
-  { value: "reserved",  label: "📅 Reserved" },
+  { value: "occupied", label: "🔴 Occupied" },
+  { value: "reserved", label: "📅 Reserved" },
 ];
 
 const STATUS_CONFIG = {
-  occupied:  { label: "Occupied",  cls: "bg-rose-500 text-white" },
-  reserved:  { label: "Reserved",  cls: "bg-amber-500 text-white" },
+  occupied: { label: "Occupied", cls: "bg-rose-500 text-white" },
+  reserved: { label: "Reserved", cls: "bg-amber-500 text-white" },
   available: { label: "Available", cls: "bg-emerald-500 text-white" },
 };
 
@@ -79,9 +79,9 @@ const fmtTime = (iso) =>
 const timeAgo = (iso) => {
   if (!iso) return "";
   const d = Math.floor((Date.now() - new Date(iso)) / 1000);
-  if (d < 60)     return "just now";
-  if (d < 3600)   return `${Math.floor(d / 60)}m ago`;
-  if (d < 86400)  return `${Math.floor(d / 3600)}h ago`;
+  if (d < 60) return "just now";
+  if (d < 3600) return `${Math.floor(d / 60)}m ago`;
+  if (d < 86400) return `${Math.floor(d / 3600)}h ago`;
   if (d < 604800) return `${Math.floor(d / 86400)}d ago`;
   return fmtDate(iso);
 };
@@ -127,7 +127,7 @@ const TabBar = ({ active, onChange, zoneCount, tableCount }) => (
   <div className="flex gap-1 p-1 bg-slate-100 dark:bg-slate-800/60 rounded-2xl w-fit">
     {[
       { id: "tables", label: "Tables", count: tableCount, emoji: "🪑" },
-      { id: "zones",  label: "Zones",  count: zoneCount,  emoji: "📍" },
+      { id: "zones", label: "Zones", count: zoneCount, emoji: "📍" },
     ].map(({ id, label, count, emoji }) => (
       <button
         key={id}
@@ -157,15 +157,15 @@ const TabBar = ({ active, onChange, zoneCount, tableCount }) => (
 const QrCodeModal = ({ tableNumber, qrUrl, onClose }) => {
   const [dataUrl, setDataUrl] = useState("");
   const [loading, setLoading] = useState(true);
-  const [error,   setError]   = useState(false);
-  const [copied,  setCopied]  = useState(false);
+  const [error, setError] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const generate = async () => {
       setLoading(true); setError(false);
       try {
-        const QRCode    = (await import("qrcode")).default;
+        const QRCode = (await import("qrcode")).default;
         const tmpCanvas = document.createElement("canvas");
         await QRCode.toCanvas(tmpCanvas, qrUrl, { width: 400, margin: 2, color: { dark: "#0f172a", light: "#ffffff" }, errorCorrectionLevel: "H" });
         const SIZE = 512, PAD = 24, LABEL = 56, QR_SZ = SIZE - PAD * 2;
@@ -197,7 +197,7 @@ const QrCodeModal = ({ tableNumber, qrUrl, onClose }) => {
   };
 
   const handleCopy = async () => {
-    try { await navigator.clipboard.writeText(qrUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
+    try { await navigator.clipboard.writeText(qrUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { }
   };
 
   return (
@@ -254,7 +254,7 @@ const OrdersDrawer = ({ table, ongoingOnly, onClose }) => {
   useEffect(() => {
     const fetchTableOrders = async () => {
       if (!table?.public_id) return;
-      
+
       try {
         setLoading(true);
         // Using your new Table-specific endpoint
@@ -262,7 +262,7 @@ const OrdersDrawer = ({ table, ongoingOnly, onClose }) => {
         const res = await axiosClient.get(
           `/order/restaurant-admin/table/${table.public_id}/orders/?ongoing_only=${ongoingOnly}`
         );
-        
+
         // Your backend returns { "orders": [...] }
         setOrders(res.data.orders || []);
       } catch (err) {
@@ -279,15 +279,15 @@ const OrdersDrawer = ({ table, ongoingOnly, onClose }) => {
 
   const title = ongoingOnly ? "Ongoing Orders" : "All Table Orders";
   const accent = ongoingOnly ? "rose" : "violet";
-  
+
   const theme = {
-    rose: { 
-      icon: "bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-800 text-rose-500", 
+    rose: {
+      icon: "bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-800 text-rose-500",
       badge: "text-rose-600 bg-rose-50 dark:bg-rose-500/10 border-rose-100 dark:border-rose-500/20",
       total: "bg-rose-600 shadow-rose-200"
     },
-    violet: { 
-      icon: "bg-violet-50 dark:bg-violet-900/20 border-violet-200 dark:border-violet-800 text-violet-500", 
+    violet: {
+      icon: "bg-violet-50 dark:bg-violet-900/20 border-violet-200 dark:border-violet-800 text-violet-500",
       badge: "text-violet-600 bg-violet-50 dark:bg-violet-500/10 border-violet-100 dark:border-violet-500/20",
       total: "bg-slate-900 dark:bg-violet-600 shadow-slate-200"
     }
@@ -296,9 +296,9 @@ const OrdersDrawer = ({ table, ongoingOnly, onClose }) => {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity" onClick={onClose} />
-      
+
       <div className="relative w-full max-w-md bg-white dark:bg-[#0f172a] h-full shadow-2xl flex flex-col border-l border-slate-200 dark:border-slate-800">
-        
+
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex-shrink-0">
           <div className="flex items-center gap-3">
@@ -319,13 +319,13 @@ const OrdersDrawer = ({ table, ongoingOnly, onClose }) => {
 
         {/* Status Tracker Bar */}
         <div className="px-6 py-3 bg-slate-50/50 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-tighter">
-                    {ongoingOnly ? "Live Activity" : "Order Logs"}
-                </span>
-            </div>
-            <span className="text-[10px] font-mono text-slate-400">{table.public_id}</span>
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-tighter">
+              {ongoingOnly ? "Live Activity" : "Order Logs"}
+            </span>
+          </div>
+          <span className="text-[10px] font-mono text-slate-400">{table.public_id}</span>
         </div>
 
         {/* Orders List View */}
@@ -347,14 +347,14 @@ const OrdersDrawer = ({ table, ongoingOnly, onClose }) => {
                 <div className="p-4 border-b border-slate-50 dark:border-slate-800/50 flex justify-between items-start">
                   <div>
                     <div className="flex items-center gap-1.5 mb-1 text-slate-400">
-                        <Hash size={10} />
-                        <span className="text-[10px] font-mono font-bold uppercase">{order.order_id}</span>
+                      <Hash size={10} />
+                      <span className="text-[10px] font-mono font-bold uppercase">{order.order_id}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <Clock size={12} className="text-slate-400" />
-                        <span className="text-xs font-black text-slate-700 dark:text-slate-200">
-                            {new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
+                      <Clock size={12} className="text-slate-400" />
+                      <span className="text-xs font-black text-slate-700 dark:text-slate-200">
+                        {new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
                     </div>
                   </div>
                   <span className={`text-[9px] font-black px-2 py-1 rounded border uppercase tracking-wider ${theme.badge}`}>
@@ -398,42 +398,42 @@ const OrdersDrawer = ({ table, ongoingOnly, onClose }) => {
 
         {/* Footer Bill Summary */}
         {!loading && orders.length > 0 && (
-  <div className="p-6 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-[#0f172a]">
-    <div className={`flex justify-between items-center p-5 rounded-3xl text-white shadow-xl ${theme.total}`}>
-      <div>
-        <p className="text-[10px] opacity-70 font-bold uppercase tracking-widest">
-          {ongoingOnly ? "Current Session Total" : "History Total"}
-        </p>
-        <p className="text-2xl font-black tracking-tight">
-          ₹{orders.reduce((acc, curr) => acc + parseFloat(curr.total), 0).toFixed(2)}
-        </p>
-      </div>
+          <div className="p-6 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-[#0f172a]">
+            <div className={`flex justify-between items-center p-5 rounded-3xl text-white shadow-xl ${theme.total}`}>
+              <div>
+                <p className="text-[10px] opacity-70 font-bold uppercase tracking-widest">
+                  {ongoingOnly ? "Current Session Total" : "History Total"}
+                </p>
+                <p className="text-2xl font-black tracking-tight">
+                  ₹{orders.reduce((acc, curr) => acc + parseFloat(curr.total), 0).toFixed(2)}
+                </p>
+              </div>
 
-      {/* Conditionally render the print button only for ongoing orders */}
-      {ongoingOnly ? (
-        <button 
-          onClick={() => console.log("Printing Invoice for:", table.public_id)}
-          className="h-11 px-6 bg-white text-slate-900 dark:text-violet-700 hover:bg-slate-100 rounded-2xl text-[11px] font-black uppercase transition-all shadow-lg active:scale-95 flex items-center gap-2"
-        >
-          <ReceiptText size={14} />
-          Print Invoice
-        </button>
-      ) : (
-        /* Optional: Show a different indicator or nothing for history */
-        <div className="h-10 w-10 rounded-full bg-white/10 flex items-center justify-center">
-          <Hash size={16} className="opacity-40" />
-        </div>
-      )}
-    </div>
-    
-    {/* Subtle hint for non-ongoing view */}
-    {!ongoingOnly && (
-      <p className="text-center text-[9px] text-slate-500 mt-4 uppercase font-bold tracking-widest">
-        Viewing archived logs for Table {table.table_number}
-      </p>
-    )}
-  </div>
-)}
+              {/* Conditionally render the print button only for ongoing orders */}
+              {ongoingOnly ? (
+                <button
+                  onClick={() => console.log("Printing Invoice for:", table.public_id)}
+                  className="h-11 px-6 bg-white text-slate-900 dark:text-violet-700 hover:bg-slate-100 rounded-2xl text-[11px] font-black uppercase transition-all shadow-lg active:scale-95 flex items-center gap-2"
+                >
+                  <ReceiptText size={14} />
+                  Print Invoice
+                </button>
+              ) : (
+                /* Optional: Show a different indicator or nothing for history */
+                <div className="h-10 w-10 rounded-full bg-white/10 flex items-center justify-center">
+                  <Hash size={16} className="opacity-40" />
+                </div>
+              )}
+            </div>
+
+            {/* Subtle hint for non-ongoing view */}
+            {!ongoingOnly && (
+              <p className="text-center text-[9px] text-slate-500 mt-4 uppercase font-bold tracking-widest">
+                Viewing archived logs for Table {table.table_number}
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -445,9 +445,9 @@ const EMPTY_TABLE = { table_number: "", capacity: "", table_type: "standard", zo
 
 const TableFormModal = ({ initial, zones, onClose, title, submitLabel }) => {
   const dispatch = useDispatch();
-  const [form,       setFormState] = useState({ ...EMPTY_TABLE, ...initial });
+  const [form, setFormState] = useState({ ...EMPTY_TABLE, ...initial });
   const [submitting, setSubmitting] = useState(false);
-  const [errors,     setErrors]     = useState({});
+  const [errors, setErrors] = useState({});
 
   const set = (key, val) => { setFormState((p) => ({ ...p, [key]: val })); setErrors((p) => ({ ...p, [key]: undefined })); };
 
@@ -461,16 +461,43 @@ const TableFormModal = ({ initial, zones, onClose, title, submitLabel }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     const errs = validate();
-    if (Object.keys(errs).length) { setErrors(errs); return; }
+    if (Object.keys(errs).length) {
+      setErrors(errs);
+      return;
+    }
+
     setSubmitting(true);
+
     try {
-      const data = { ...form, table_number: form.table_number.toString(), capacity: parseInt(form.capacity) };
+      const data = {
+        tableNumber: form.table_number.toString().trim(),
+        capacity: Number.parseInt(form.capacity, 10),
+        tableType: form.table_type,
+        zonePublicId: form.zone,
+        isActive: form.is_active,
+        isOccupied: form.is_occupied,
+        isReservedManual: form.is_reserved_manual,
+      };
+
       const result = initial?.public_id
-        ? await dispatch(updateAdminTable({ publicId: initial.public_id, data }))
+        ? await dispatch(
+          updateAdminTable({
+            publicId: initial.public_id,
+            data,
+          }),
+        )
         : await dispatch(createAdminTable(data));
-      if (!result.error) onClose();
-    } finally { setSubmitting(false); }
+
+      if (!result.error) {
+        await dispatch(fetchAdminTables({ currentPage: 1 }));
+        await dispatch(fetchAdminZones());
+        onClose();
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const Toggle = ({ label, field }) => (
@@ -539,7 +566,7 @@ const TableFormModal = ({ initial, zones, onClose, title, submitLabel }) => {
           <div>
             <label className="block text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Status Flags</label>
             <div className="flex flex-wrap gap-2">
-              <Toggle label="🟢 Active"   field="is_active" />
+              <Toggle label="🟢 Active" field="is_active" />
               <Toggle label="🔴 Occupied" field="is_occupied" />
               <Toggle label="📅 Reserved" field="is_reserved_manual" />
             </div>
@@ -562,14 +589,14 @@ const TableFormModal = ({ initial, zones, onClose, title, submitLabel }) => {
    ZONE FORM MODAL
 ================================================================ */
 const ZoneFormModal = ({ initial = null, onClose }) => {
-  const dispatch  = useDispatch();
+  const dispatch = useDispatch();
   const isLoading = useSelector(selectAdminZonesLoading);
-  const isEdit    = !!initial;
+  const isEdit = !!initial;
 
-  const [name,        setName]        = useState(initial?.name        ?? "");
+  const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [isActive,    setIsActive]    = useState(initial?.is_active   ?? true);
-  const [nameError,   setNameError]   = useState("");
+  const [isActive, setIsActive] = useState(initial?.is_active ?? true);
+  const [nameError, setNameError] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -637,8 +664,8 @@ const ZoneFormModal = ({ initial = null, onClose }) => {
 const ZoneCard = ({ zone, tableCount, onEdit, gradientIdx }) => {
   const dispatch = useDispatch();
   const [confirming, setConfirming] = useState(false);
-  const [deleting,   setDeleting]   = useState(false);
-  const [toggling,   setToggling]   = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [toggling, setToggling] = useState(false);
 
   const handleDelete = async () => {
     if (!confirming) { setConfirming(true); return; }
@@ -714,10 +741,10 @@ const ZoneCard = ({ zone, tableCount, onEdit, gradientIdx }) => {
 ================================================================ */
 const TableCard = React.forwardRef(({ table, zones, onEdit, onShowQr, onShowOrders, onShowOngoing }, ref) => {
   const dispatch = useDispatch();
-  const [toggling,   setToggling]   = useState(null);
+  const [toggling, setToggling] = useState(null);
   const [confirming, setConfirming] = useState(false);
-  const [deleting,   setDeleting]   = useState(false);
-  const [expanded,   setExpanded]   = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   const toggleField = async (e, field) => {
     e.stopPropagation(); setToggling(field);
@@ -733,11 +760,13 @@ const TableCard = React.forwardRef(({ table, zones, onEdit, onShowQr, onShowOrde
     setDeleting(false); setConfirming(false);
   };
 
-  const zoneName  = typeof table.zone === "object" ? table.zone?.name : (zones.find((z) => z.public_id === table.zone)?.name ?? "—");
-  const typeInfo  = TABLE_TYPES.find((t) => t.value === table.table_type) ?? TABLE_TYPES[0];
+
+  const zoneName = typeof table.zone === "object" ? table.zone?.name : (zones.find((z) => z.public_id === table.zone)?.name ?? "—");
+
+  const typeInfo = TABLE_TYPES.find((t) => t.value === table.table_type) ?? TABLE_TYPES[0];
   const statusKey = table.is_occupied ? "occupied" : table.is_reserved_manual ? "reserved" : "available";
-  const status    = STATUS_CONFIG[statusKey];
-  const edited    = table.updated_at && table.updated_at !== table.created_at;
+  const status = STATUS_CONFIG[statusKey];
+  const edited = table.updated_at && table.updated_at !== table.created_at;
 
   return (
     <div ref={ref} className={`group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2.5rem] overflow-hidden flex flex-col transition-all duration-300 hover:shadow-2xl hover:shadow-violet-500/10 hover:border-violet-200 dark:hover:border-violet-800 ${!table.is_active ? "opacity-60" : ""}`}>
@@ -765,8 +794,8 @@ const TableCard = React.forwardRef(({ table, zones, onEdit, onShowQr, onShowOrde
         <div className="grid grid-cols-3 gap-2 mb-3">
           {[
             { label: "Seats", value: `${table.capacity} pax` },
-            { label: "Zone",  value: zoneName                },
-            { label: "Type",  value: typeInfo.label          },
+            { label: "Zone", value: zoneName },
+            { label: "Type", value: typeInfo.label },
           ].map(({ label, value }) => (
             <div key={label} className="bg-slate-50 dark:bg-slate-800/50 p-2 rounded-2xl border border-slate-100 dark:border-slate-800">
               <p className="text-[9px] font-black uppercase text-slate-400 mb-0.5">{label}</p>
@@ -791,8 +820,10 @@ const TableCard = React.forwardRef(({ table, zones, onEdit, onShowQr, onShowOrde
         <div className="mb-3 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-xl border border-slate-100 dark:border-slate-800">
           <p className="text-[8px] font-black uppercase text-slate-400 tracking-wider mb-0.5">Zone ID</p>
           <p className="text-[10px] font-mono text-slate-600 dark:text-slate-300 truncate">
-            {typeof table.zone === "string" ? table.zone : table.zone?.public_id}
-            <span className="text-slate-400 dark:text-slate-500 ml-1.5">· {zoneName}</span>
+            {table.zone_id ?? "—"}
+            <span className="text-slate-400 dark:text-slate-500 ml-1.5">
+              · {table.zone?.name ?? "—"}
+            </span>
           </p>
         </div>
 
@@ -810,9 +841,9 @@ const TableCard = React.forwardRef(({ table, zones, onEdit, onShowQr, onShowOrde
         {/* ── Existing status toggles ── */}
         <div className="flex flex-wrap gap-1.5 mb-3 min-h-[1.5rem]">
           {[
-            { field: "is_occupied",        label: "🔴 Occupied", activeClass: "bg-rose-50 dark:bg-rose-500/10 text-rose-600 border-rose-200 dark:border-rose-500/20",     hoverClass: "hover:border-rose-300" },
+            { field: "is_occupied", label: "🔴 Occupied", activeClass: "bg-rose-50 dark:bg-rose-500/10 text-rose-600 border-rose-200 dark:border-rose-500/20", hoverClass: "hover:border-rose-300" },
             { field: "is_reserved_manual", label: "📅 Reserved", activeClass: "bg-amber-50 dark:bg-amber-500/10 text-amber-600 border-amber-200 dark:border-amber-500/20", hoverClass: "hover:border-amber-300" },
-            { field: "is_active",          label: "🟢 Active",   activeClass: "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 border-emerald-200 dark:border-emerald-500/20", hoverClass: "hover:border-emerald-300" },
+            { field: "is_active", label: "🟢 Active", activeClass: "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 border-emerald-200 dark:border-emerald-500/20", hoverClass: "hover:border-emerald-300" },
           ].map(({ field, label, activeClass, hoverClass }) => (
             <button key={field} onClick={(e) => toggleField(e, field)} disabled={!!toggling}
               className={`flex items-center gap-1 text-[9px] font-black uppercase px-2 py-1 rounded-full border transition-all
@@ -925,14 +956,14 @@ TableCard.displayName = "TableCard";
    ZONE MANAGEMENT PANEL  (unchanged from original)
 ================================================================ */
 const ZoneManagement = ({ tables }) => {
-  const dispatch      = useDispatch();
-  const zones         = useSelector(selectAdminZones);
-  const zonesLoading  = useSelector(selectAdminZonesLoading);
-  const zoneSuccess   = useSelector(selectAdminZoneSuccess);
-  const zoneError     = useSelector(selectAdminZoneError);
-  const [showModal,    setShowModal]    = useState(false);
-  const [editingZone,  setEditingZone]  = useState(null);
-  const [searchZone,   setSearchZone]   = useState("");
+  const dispatch = useDispatch();
+  const zones = useSelector(selectAdminZones);
+  const zonesLoading = useSelector(selectAdminZonesLoading);
+  const zoneSuccess = useSelector(selectAdminZoneSuccess);
+  const zoneError = useSelector(selectAdminZoneError);
+  const [showModal, setShowModal] = useState(false);
+  const [editingZone, setEditingZone] = useState(null);
+  const [searchZone, setSearchZone] = useState("");
   const [filterActive, setFilterActive] = useState("all");
 
   useEffect(() => {
@@ -949,12 +980,12 @@ const ZoneManagement = ({ tables }) => {
   }, {});
 
   const filtered = zones.filter((z) => {
-    const matchName   = z.name.toLowerCase().includes(searchZone.toLowerCase());
+    const matchName = z.name.toLowerCase().includes(searchZone.toLowerCase());
     const matchActive = filterActive === "all" || (filterActive === "active" ? z.is_active : !z.is_active);
     return matchName && matchActive;
   });
 
-  const activeCount   = zones.filter((z) => z.is_active).length;
+  const activeCount = zones.filter((z) => z.is_active).length;
   const inactiveCount = zones.length - activeCount;
 
   return (
@@ -990,7 +1021,7 @@ const ZoneManagement = ({ tables }) => {
       </div>
 
       <div className="flex gap-2">
-        {[["all","All"],["active","Active"],["inactive","Inactive"]].map(([val, label]) => (
+        {[["all", "All"], ["active", "Active"], ["inactive", "Inactive"]].map(([val, label]) => (
           <button key={val} onClick={() => setFilterActive(val)}
             className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase border transition-all ${filterActive === val ? "bg-violet-600 text-white border-violet-600" : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-violet-300"}`}
           >{label}</button>
@@ -1022,32 +1053,32 @@ const ZoneManagement = ({ tables }) => {
    MAIN COMPONENT  (original structure kept intact)
 ================================================================ */
 const TableManagement = () => {
-  const dispatch      = useDispatch();
-  const tables        = useSelector(selectAdminTables);
-  const zones         = useSelector(selectAdminZones);
-  const filters       = useSelector(selectAdminTableFilters);
-  const pagination    = useSelector(selectAdminTablePagination);
-  const loading       = useSelector(selectAdminTableLoading);
-  const isRefreshing  = useSelector(selectAdminTableRefreshing);
-  const loadingMore   = useSelector(selectAdminTableLoadingMore);
-  const fetched       = useSelector(selectAdminTableFetched);
-  const zoneFetched   = useSelector(selectAdminZoneFetched)
-  const tableSuccess  = useSelector(selectAdminTableSuccess);
-  const tableError    = useSelector(selectAdminTableError);
+  const dispatch = useDispatch();
+  const tables = useSelector(selectAdminTables);
+  const zones = useSelector(selectAdminZones);
+  const filters = useSelector(selectAdminTableFilters);
+  const pagination = useSelector(selectAdminTablePagination);
+  const loading = useSelector(selectAdminTableLoading);
+  const isRefreshing = useSelector(selectAdminTableRefreshing);
+  const loadingMore = useSelector(selectAdminTableLoadingMore);
+  const fetched = useSelector(selectAdminTableFetched);
+  const zoneFetched = useSelector(selectAdminZoneFetched)
+  const tableSuccess = useSelector(selectAdminTableSuccess);
+  const tableError = useSelector(selectAdminTableError);
 
-  const [activeTab,      setActiveTab]      = useState("tables");
-  const [searchTerm,     setSearchTerm]     = useState(filters.searchQuery);
-  const [showAddModal,   setShowAddModal]   = useState(false);
-  const [editingTable,   setEditingTable]   = useState(null);
-  const [showFilters,    setShowFilters]    = useState(false);
-  const [showQrModal,    setShowQrModal]    = useState(null);
-  const [selectedZone,   setSelectedZone]   = useState(filters.zone || "");
+  const [activeTab, setActiveTab] = useState("tables");
+  const [searchTerm, setSearchTerm] = useState(filters.searchQuery);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [editingTable, setEditingTable] = useState(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(null);
+  const [selectedZone, setSelectedZone] = useState(filters.zone || "");
   const [selectedStatus, setSelectedStatus] = useState("");
 
   // NEW: orders drawer state
-  const [ordersTarget,  setOrdersTarget]  = useState(null); // { table, ongoingOnly }
+  const [ordersTarget, setOrdersTarget] = useState(null); // { table, ongoingOnly }
 
-  const observer  = useRef();
+  const observer = useRef();
   const isMounted = useRef(false);
 
   useEffect(() => {
@@ -1091,8 +1122,8 @@ const TableManagement = () => {
   useEffect(() => {
     if (!isMounted.current) return;
     let isOccupied = null, isReserved = null;
-    if (selectedStatus === "occupied")  isOccupied = true;
-    if (selectedStatus === "reserved")  isReserved = true;
+    if (selectedStatus === "occupied") isOccupied = true;
+    if (selectedStatus === "reserved") isReserved = true;
     if (selectedStatus === "available") { isOccupied = false; isReserved = false; }
     dispatch(setTableFilter({ isOccupied, isReserved }));
   }, [selectedStatus, dispatch]);
@@ -1120,10 +1151,10 @@ const TableManagement = () => {
     (searchTerm ? 1 : 0) + (selectedZone ? 1 : 0) + (selectedStatus ? 1 : 0);
 
   // NEW: stats for the strip
-  const occupiedCount  = tables.filter((t) => t.is_occupied).length;
+  const occupiedCount = tables.filter((t) => t.is_occupied).length;
   const availableCount = tables.filter((t) => !t.is_occupied && !t.is_reserved_manual && t.is_active).length;
-  const reservedCount  = tables.filter((t) => t.is_reserved_manual).length;
-  const inactiveCount  = tables.filter((t) => !t.is_active).length;
+  const reservedCount = tables.filter((t) => t.is_reserved_manual).length;
+  const inactiveCount = tables.filter((t) => !t.is_active).length;
 
   // Helper to enrich table with resolved zone name for drawers
   const enrichTable = (table) => ({
@@ -1164,11 +1195,11 @@ const TableManagement = () => {
             {(tables.length > 0 || pagination.totalItems > 0) && (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
                 {[
-                  { label: "Total",     value: pagination.totalItems || tables.length, color: "text-slate-800 dark:text-white" },
-                  { label: "Available", value: availableCount,                         color: "text-emerald-500"               },
-                  { label: "Occupied",  value: occupiedCount,                          color: "text-rose-500"                  },
-                  { label: "Reserved",  value: reservedCount,                          color: "text-amber-500"                 },
-                  { label: "Inactive",  value: inactiveCount,                          color: "text-slate-400"                 },
+                  { label: "Total", value: pagination.totalItems || tables.length, color: "text-slate-800 dark:text-white" },
+                  { label: "Available", value: availableCount, color: "text-emerald-500" },
+                  { label: "Occupied", value: occupiedCount, color: "text-rose-500" },
+                  { label: "Reserved", value: reservedCount, color: "text-amber-500" },
+                  { label: "Inactive", value: inactiveCount, color: "text-slate-400" },
                 ].map((s) => (
                   <div key={s.label} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-center">
                     <p className={`text-xl font-black ${s.color}`}>{s.value}</p>
@@ -1285,9 +1316,9 @@ const TableManagement = () => {
         {activeTab === "zones" && <ZoneManagement tables={tables} />}
       </div>
 
-      {showAddModal  && <TableFormModal zones={zones} onClose={() => setShowAddModal(false)} title="Add New Table" submitLabel="Add Table" />}
-      {editingTable  && <TableFormModal initial={editingTable} zones={zones} onClose={() => setEditingTable(null)} title={`Edit Table ${editingTable.table_number}`} submitLabel="Save Changes" />}
-      {showQrModal   && <QrCodeModal tableNumber={showQrModal.number} qrUrl={showQrModal.qr} onClose={() => setShowQrModal(null)} />}
+      {showAddModal && <TableFormModal zones={zones} onClose={() => setShowAddModal(false)} title="Add New Table" submitLabel="Add Table" />}
+      {editingTable && <TableFormModal initial={editingTable} zones={zones} onClose={() => setEditingTable(null)} title={`Edit Table ${editingTable.table_number}`} submitLabel="Save Changes" />}
+      {showQrModal && <QrCodeModal tableNumber={showQrModal.number} qrUrl={showQrModal.qr} onClose={() => setShowQrModal(null)} />}
     </>
   );
 };

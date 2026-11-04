@@ -1,100 +1,78 @@
 import { useEffect, useRef } from "react";
+import { io } from "socket.io-client";
 
-// Helper to derive the WebSocket base URL from the API URL
-// e.g., transforms "http://localhost:30080/api" -> "ws://localhost:30080"
-const getWsBaseUrl = () => {
-  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:30080/api";
-  return apiUrl.replace(/^http/, "ws").replace(/\/api\/?$/, "");
+const getSocketBaseUrl = () => {
+  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5020/api";
+
+  return apiUrl.replace(/\/api\/?$/, "");
 };
 
-const WS_BASE = getWsBaseUrl();
+const SOCKET_BASE = getSocketBaseUrl();
 
-// ==========================================
-// 1. Table Session Socket (Existing)
-// ==========================================
 export const useWaiterTableSessionSocket = ({ token, onMessage }) => {
   const socketRef = useRef(null);
 
   useEffect(() => {
     if (!token) return;
 
-    // 🟢 Dynamic URL
-    const socket = new WebSocket(
-      `${WS_BASE}/ws/waiter/table-sessions/?token=${token}`
-    );
+    const socket = io(SOCKET_BASE, {
+      auth: { token },
+      transports: ["websocket"],
+    });
 
     socketRef.current = socket;
 
-    socket.onopen = () => {
-      console.log("✅ Waiter Table Session WebSocket Connected");
-    };
+    socket.on("connect", () => {
+      console.log("Waiter Socket.IO connected:", socket.id);
+    });
 
-    socket.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        onMessage(data);
-      } catch (err) {
-        console.error("❌ Failed parsing websocket message", err);
-      }
-    };
+    socket.on("table_session_update", (data) => {
+      onMessage?.(data);
+    });
 
-    socket.onerror = (err) => {
-      console.error("❌ Waiter WebSocket error", err);
-    };
-
-    socket.onclose = () => {
-      console.log("🔌 Waiter Table Session WebSocket closed");
-    };
+    socket.on("connect_error", (error) => {
+      console.error("Table session socket failed:", error.message);
+    });
 
     return () => {
-      socket.close();
+      socket.disconnect();
+      socketRef.current = null;
     };
   }, [token, onMessage]);
 };
-
-// ==========================================
-// 2. Waiter Display Socket (New for Alerts)
-// ==========================================
 
 export const useWaiterDisplaySocket = ({ token, onMessage }) => {
   const socketRef = useRef(null);
 
   useEffect(() => {
-    // We only need the token now
     if (!token) return;
 
-    // 🟢 Dynamic URL
-    const socket = new WebSocket(
-      `${WS_BASE}/ws/waiter-display/?token=${token}`
-    );
+    const socket = io(SOCKET_BASE, {
+      auth: { token },
+      transports: ["websocket"],
+    });
 
     socketRef.current = socket;
 
-    socket.onopen = () => {
-      console.log("✅ Waiter Display WebSocket Connected");
-    };
+    socket.on("connect", () => {
+      console.log("Waiter display Socket.IO connected:", socket.id);
+    });
 
-    socket.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (onMessage) {
-          onMessage(data);
-        }
-      } catch (err) {
-        console.error("❌ Failed parsing display websocket message", err);
-      }
-    };
+    socket.on("new_order_alert", (data) => {
+      onMessage?.({ type: "new_order_alert", data });
+    });
 
-    socket.onerror = (err) => {
-      console.error("❌ Waiter Display WebSocket error", err);
-    };
+    socket.on("order_ready_alert", (data) => {
+      onMessage?.({ type: "order_ready_alert", data });
+    });
 
-    socket.onclose = () => {
-      console.log("🔌 Waiter Display WebSocket closed");
-    };
+    socket.on("connect_error", (error) => {
+      console.error("Waiter display socket failed:", error.message);
+    });
 
     return () => {
-      socket.close();
+      socket.disconnect();
+      socketRef.current = null;
     };
   }, [token, onMessage]);
 };

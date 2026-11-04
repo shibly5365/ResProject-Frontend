@@ -42,35 +42,42 @@ const initialState = {
 let refreshPromise = null;
 
 // Called on page load — restores session from HttpOnly cookie
+
 export const refreshSession = createAsyncThunk(
   "auth/refreshSession",
   async (_, thunkApi) => {
-    // If a request is already in flight, return the existing promise
-    if (refreshPromise) return refreshPromise;
+    if (refreshPromise) {
+      return refreshPromise;
+    }
 
-    // Use axiosRefresh here to bypass the standard interceptors and avoid infinite loops
-    refreshPromise = axiosRefresh.post("/auth/refreshtoken-user/")
+    refreshPromise = axiosRefresh
+      .post("/auth/refreshtoken-user/")
       .then((res) => {
-        refreshPromise = null;
         const accessToken = res.data.access_token;
+
+        if (!accessToken) {
+          throw new Error("Refresh response did not include access_token");
+        }
+
         const user = mapUserFromToken(accessToken);
+
         return { accessToken, user };
       })
       .catch((error) => {
-        refreshPromise = null;
-        
-        // Check if the server explicitly rejected the token
         const status = error.response?.status;
-        if (status === 401 || status === 403 || status === 400) {
+
+        if ([400, 401, 403].includes(status)) {
           return thunkApi.rejectWithValue("unauthorized");
         }
-        
-        // If it's a canceled request from fast-refreshing, label it as a network error
+
         return thunkApi.rejectWithValue("network_error");
+      })
+      .finally(() => {
+        refreshPromise = null;
       });
 
     return refreshPromise;
-  }
+  },
 );
 
 // Customer login (Firebase / OTP)
@@ -78,29 +85,49 @@ export const loginUser = createAsyncThunk(
   "auth/loginUser",
   async (credentials, thunkApi) => {
     try {
-      const res = await axiosClient.post("/auth/login-firebase-user/", credentials);
+      const res = await axiosClient.post(
+        "/auth/login-firebase-user/",
+        credentials,
+      );
       const accessToken = res.data.access_token;
       const user = mapUserFromToken(accessToken);
       return { accessToken, user };
     } catch (err) {
-      return thunkApi.rejectWithValue(err.response?.data || { message: "Login failed" });
+      return thunkApi.rejectWithValue(
+        err.response?.data || { message: "Login failed" },
+      );
     }
-  }
+  },
 );
 
 // Staff login (Username + Password)
+
 export const loginStaff = createAsyncThunk(
   "auth/loginStaff",
   async (credentials, thunkApi) => {
     try {
-      const res = await axiosClient.post("/auth/restaurant-user-login/", credentials);
-      const accessToken = res.data.access_token;
-      const user = mapUserFromToken(accessToken);
-      return { accessToken, user };
+      const { loginId, password } = credentials;
+
+      const res = await axiosClient.post("/auth/restaurant-user-login/", {
+        loginId: loginId?.trim(),
+        password,
+      });
+
+      const { accessToken, user, restaurant } = res.data;
+
+      return {
+        accessToken,
+        user,
+        restaurant,
+      };
     } catch (err) {
-      return thunkApi.rejectWithValue(err.response?.data || { message: "Login failed" });
+      return thunkApi.rejectWithValue(
+        err.response?.data || {
+          message: "Login failed",
+        },
+      );
     }
-  }
+  },
 );
 
 // Super admin login
@@ -108,14 +135,19 @@ export const loginSuperAdmin = createAsyncThunk(
   "auth/loginSuperAdmin",
   async (credentials, thunkApi) => {
     try {
-      const res = await axiosClient.post("/auth/superadmin/login/", credentials);
+      const res = await axiosClient.post(
+        "/auth/superadmin/login/",
+        credentials,
+      );
       const accessToken = res.data.access_token;
       const user = mapUserFromToken(accessToken);
       return { accessToken, user };
     } catch (err) {
-      return thunkApi.rejectWithValue(err.response?.data || { message: "Login failed" });
+      return thunkApi.rejectWithValue(
+        err.response?.data || { message: "Login failed" },
+      );
     }
-  }
+  },
 );
 
 // Customer registration
@@ -128,9 +160,11 @@ export const registerUser = createAsyncThunk(
       const user = mapUserFromToken(accessToken);
       return { accessToken, user };
     } catch (err) {
-      return thunkApi.rejectWithValue(err.response?.data || { message: "Registration failed" });
+      return thunkApi.rejectWithValue(
+        err.response?.data || { message: "Registration failed" },
+      );
     }
-  }
+  },
 );
 
 // Logout
@@ -141,9 +175,11 @@ export const logoutUser = createAsyncThunk(
       await axiosClient.post("/auth/logout-user/");
       return true;
     } catch (err) {
-      return thunkApi.rejectWithValue(err.response?.data || { message: "Logout failed" });
+      return thunkApi.rejectWithValue(
+        err.response?.data || { message: "Logout failed" },
+      );
     }
-  }
+  },
 );
 
 /* =========================
@@ -195,12 +231,14 @@ const authSlice = createSlice({
         setAuthState(state, action);
       })
       .addCase(refreshSession.rejected, (state, action) => {
+        console.error("REFRESH SESSION REJECTED:", action.payload);
+        console.error("REFRESH ERROR:", action.error);
         // Clear Redux state
         state.user = null;
         state.accessToken = null;
         state.isAuthenticated = false;
         state.sessionChecked = true;
-        
+
         // ONLY wipe localStorage if the backend explicitly said the token is invalid.
         // If it was a network error from fast-refreshing, hasSession stays intact for the next load.
         if (action.payload === "unauthorized") {

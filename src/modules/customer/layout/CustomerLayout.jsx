@@ -63,7 +63,6 @@ export default function CustomerLayout() {
 
   useEffect(() => {
     const unsubscribe = onMessageListener((payload) => {
-      console.log("Notification received");
       dispatch(notificationArrived());
 
       // 🐛 FIXED BUG: Used strict inequality check
@@ -71,7 +70,6 @@ export default function CustomerLayout() {
         dispatch(fetchOrders());
       }
 
-      console.log(payload?.notification?.title);
       if (Notification.permission === "granted") {
         new Notification(payload.notification.title, {
           body: payload.notification.body,

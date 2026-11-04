@@ -9,6 +9,7 @@ import {
   setSelectedCategory,
   setSortBy,
   setCurrentPage,
+  setPriceRange,
   setIsVeg,
   setIsSpicy,
   resetMenu,
@@ -23,6 +24,7 @@ import {
   selectSectionsLoading,
   selectFetched,
   selectSectionsFetched,
+  selectSectionsError,
   selectError,
 } from "../../../store/slices/menuDishesSlice";
 
@@ -50,6 +52,7 @@ export default function Menu() {
   const sectionsLoading = useAppSelector(selectSectionsLoading);
   const fetched = useAppSelector(selectFetched);
   const sectionsFetched = useAppSelector(selectSectionsFetched);
+  const sectionsError = useAppSelector(selectSectionsError);
   const error = useAppSelector(selectError);
   const { categories, fetched: categoriesFetched } = useAppSelector(
     (s) => s.categories,
@@ -71,7 +74,7 @@ export default function Menu() {
   const searchDebounceTimer = useRef(null);
   const lastScrollY = useRef(0);
   const ticking = useRef(false);
-  const initialFetchDone = useRef(fetched);
+  const skipInitialFilterFetch = useRef(true);
 
   // ── FLICKER FIX ──────────────────────────────────────────────────────────────
   // spacerRef points to the spacer div, headerRef to the fixed header.
@@ -136,12 +139,13 @@ export default function Menu() {
   }, [dispatch, categoriesFetched]);
 
   useEffect(() => {
-    if (!sectionsFetched && !sectionsLoading) dispatch(fetchQuickSections());
-  }, [dispatch, sectionsFetched, sectionsLoading]);
+    if (!sectionsFetched && !sectionsLoading && !sectionsError) {
+      dispatch(fetchQuickSections());
+    }
+  }, [dispatch, sectionsFetched, sectionsLoading, sectionsError]);
 
   useEffect(() => {
     if (!fetched && !loading) dispatch(fetchMenuDishes(filters));
-    initialFetchDone.current = true;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -162,7 +166,10 @@ export default function Menu() {
   }, [searchInput]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!initialFetchDone.current) return;
+    if (skipInitialFilterFetch.current) {
+      skipInitialFilterFetch.current = false;
+      return;
+    }
     if (filters.currentPage === 1) setAccumulatedDishes([]);
     dispatch(fetchMenuDishes(filters));
   }, [
@@ -274,7 +281,8 @@ export default function Menu() {
   const handleRetry = useCallback(() => {
     dispatch(clearError());
     dispatch(fetchMenuDishes(filters));
-  }, [dispatch, filters]);
+    if (sectionsError) dispatch(fetchQuickSections());
+  }, [dispatch, filters, sectionsError]);
 
   const handleClearFilters = useCallback(() => {
     dispatch(setSelectedCategory("all")); 
@@ -324,9 +332,9 @@ export default function Menu() {
   // ── Render ────────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#0f0f13] pb-24">
-      {error && (
+      {(error || sectionsError) && (
         <ErrorBanner
-          error={error}
+          error={error || sectionsError}
           onRetry={handleRetry}
           onDismiss={() => dispatch(clearError())}
         />

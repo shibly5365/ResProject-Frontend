@@ -224,7 +224,7 @@ export default function UserRegister() {
                     <Field
                       name="first_name"
                       type="text"
-                      placeholder="e.g. Akshay Bharathan"
+                      placeholder="e.g. Nuhman Shibly"
                       className={`
                         w-full px-4 py-3.5 
                         bg-gray-50 dark:bg-gray-800/50 
@@ -250,7 +250,7 @@ export default function UserRegister() {
                     <Field
                       name="email"
                       type="email"
-                      placeholder="akshay@example.com"
+                      placeholder="shibly@example.com"
                       className={`
                         w-full px-4 py-3.5 
                         bg-gray-50 dark:bg-gray-800/50 

@@ -66,7 +66,6 @@ export default function AdminLayout() {
     (message) => {
       if (message.type === "admin_order_update") {
         const eventData = message.data;
-        console.log("🛎️ Admin Order Event Received:", eventData);
 
         if (eventData.event_type === "ORDER_CREATED") {
           // 🟢 Initialize audio and save it to the ref
@@ -93,7 +92,6 @@ export default function AdminLayout() {
   const handleTableUpdate = useCallback(
     (message) => {
       if (message.type === "admin_table_update") {
-        console.log("🪑 Admin Table Event Received:", message.data);
         
         dispatch(invalidateAdminTables());
         dispatch(invalidateAdminTableSessions());

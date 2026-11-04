@@ -91,17 +91,17 @@ const ALLOWED_TYPES = [
 const fmtDate = (iso) =>
   iso
     ? new Date(iso).toLocaleDateString([], {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    })
     : "—";
 const fmtTime = (iso) =>
   iso
     ? new Date(iso).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      })
+      hour: "2-digit",
+      minute: "2-digit",
+    })
     : "";
 const timeAgo = (iso) => {
   if (!iso) return "";
@@ -154,11 +154,10 @@ const ToastBanner = ({ success, error }) => {
   if (!success && !error) return null;
   return (
     <div
-      className={`flex items-center gap-3 p-4 rounded-2xl text-sm font-bold border ${
-        success
+      className={`flex items-center gap-3 p-4 rounded-2xl text-sm font-bold border ${success
           ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20"
           : "bg-rose-50 dark:bg-rose-500/10 text-rose-600 border-rose-200 dark:border-rose-500/20"
-      }`}
+        }`}
     >
       {success ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
       {success || error}
@@ -233,8 +232,20 @@ const SingleImageUploader = ({
     try {
       const compressedFile = await fastClientCompress(file);
       onChange(await uploadToCloudinary(compressedFile, "categories"));
-    } catch {
-      setError("Upload failed.");
+    } catch (err) {
+      
+      console.error(
+        "Cloudinary upload failed:",
+        err.response?.status,
+        err.response?.data || err.message
+      );
+
+      setError(
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        err.message ||
+        "Upload failed."
+      );
     } finally {
       setUploading(false);
     }
@@ -864,8 +875,8 @@ const CategoryFormModal = ({ initial = null, onClose }) => {
     };
     const result = isEdit
       ? await dispatch(
-          updateAdminCategory({ publicId: initial.public_id, data }),
-        )
+        updateAdminCategory({ publicId: initial.public_id, data }),
+      )
       : await dispatch(createAdminCategory(data));
     if (!result.error) onClose();
   };
@@ -1124,8 +1135,10 @@ const CategoryManagement = ({ dishes }) => {
     return acc;
   }, {});
 
+  
+  
   const filtered = categories.filter((c) => {
-    const matchName = c.name.toLowerCase().includes(searchCat.toLowerCase());
+    const matchName = c?.name.toLowerCase().includes(searchCat.toLowerCase());
     const matchActive =
       filterActive === "all" ||
       (filterActive === "active" ? c.is_active : !c.is_active);
@@ -1304,14 +1317,15 @@ const DishCard = React.forwardRef(({ dish, onEdit }, ref) => {
     parseFloat(dish.original_price) > parseFloat(dish.price);
   const discountPct = hasDiscount
     ? Math.round(
-        ((parseFloat(dish.original_price) - parseFloat(dish.price)) /
-          parseFloat(dish.original_price)) *
-          100,
-      )
+      ((parseFloat(dish.original_price) - parseFloat(dish.price)) /
+        parseFloat(dish.original_price)) *
+      100,
+    )
     : 0;
   const edited = dish.updated_at && dish.updated_at !== dish.created_at;
   const reviews = Array.isArray(dish.reviews) ? dish.reviews : [];
 
+  
   return (
     <div
       ref={ref}
@@ -1435,10 +1449,9 @@ const DishCard = React.forwardRef(({ dish, onEdit }, ref) => {
           disabled={isUpdating}
           title={dish.is_available ? "Hide dish" : "Show dish"}
           className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase border transition-all
-            ${
-              dish.is_available
-                ? "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
-                : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400"
+            ${dish.is_available
+              ? "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+              : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400"
             }`}
         >
           {isUpdating ? (
@@ -1506,10 +1519,9 @@ const DishCard = React.forwardRef(({ dish, onEdit }, ref) => {
               key={t.id}
               onClick={() => setActiveTab(activeTab === t.id ? null : t.id)}
               className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[9px] font-black uppercase border transition-all
-                ${
-                  activeTab === t.id
-                    ? "bg-violet-600 text-white border-violet-600"
-                    : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 hover:border-violet-300 hover:text-violet-500"
+                ${activeTab === t.id
+                  ? "bg-violet-600 text-white border-violet-600"
+                  : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 hover:border-violet-300 hover:text-violet-500"
                 }`}
             >
               {t.icon}
@@ -2145,10 +2157,9 @@ const DishManagement = () => {
               <button
                 onClick={() => setShowFilters((v) => !v)}
                 className={`relative flex items-center gap-2 px-4 py-3 rounded-2xl border transition-all font-black text-sm
-                  ${
-                    showFilters || activeFilterCount > 0
-                      ? "bg-violet-600 border-violet-600 text-white shadow-lg shadow-violet-500/30"
-                      : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 hover:border-violet-300"
+                  ${showFilters || activeFilterCount > 0
+                    ? "bg-violet-600 border-violet-600 text-white shadow-lg shadow-violet-500/30"
+                    : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 hover:border-violet-300"
                   }`}
               >
                 <SlidersHorizontal size={17} />

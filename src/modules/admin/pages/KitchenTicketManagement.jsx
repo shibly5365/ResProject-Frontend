@@ -241,6 +241,7 @@ const CardSkeleton = () => (
    TICKET CARD (Fixed Height + Hidden Scrollbar)
 ================================================================ */
 const TicketCard = React.forwardRef(({ ticket, ticketMutating, itemMutating }, ref) => {
+  
   const dispatch = useDispatch();
   const sc       = S[ticket.status] ?? S.RECEIVED;
   const action   = TICKET_ACTIONS[ticket.status];
@@ -772,6 +773,7 @@ const KitchenTicketManagement = () => {
           {[...Array(6)].map((_, i) => <CardSkeleton key={i} />)}
         </div>
       ) : (
+        
         <div className={`grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 transition-opacity duration-200 ${isRefreshing ? "opacity-60" : "opacity-100"}`}>
           {tickets.length === 0
             ? <EmptyState filtered={isFiltered} onReset={handleReset} />

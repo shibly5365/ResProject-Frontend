@@ -440,7 +440,7 @@ const EmployeeFormModal = ({ initial = null, onClose }) => {
     else if (!/\S+@\S+\.\S+/.test(form.email))             e.email        = "Enter a valid email";
     if (!form.phone_number.trim())                          e.phone_number = "Phone is required";
     if (!isEdit && !form.password)                         e.password     = "Password required for new employees";
-    if (form.password && form.password.length < 6)         e.password     = "Min 6 characters";
+    if (form.password && form.password.length < 8)         e.password     = "Min 6 characters";
     return e;
   };
 

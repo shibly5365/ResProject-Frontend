@@ -2,6 +2,25 @@ import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import axiosClient from "../../api/axiosClient";
 
 /* =========================================================
+   RESTAURANT HELPERS
+========================================================= */
+
+// Get the selected restaurant's public ID from Redux.
+// Adjust this path if your store uses a different slice name.
+const getSelectedRestaurantId = (state) => {
+  return state.restaurantDetails?.restaurant?.publicId || null;
+};
+
+// Build headers for all customer menu requests.
+const getRestaurantConfig = (restaurantId, config = {}) => ({
+  ...config,
+  headers: {
+    ...config.headers,
+    "X-Restaurant-Id": restaurantId,
+  },
+});
+
+/* =========================================================
    QUERY HELPERS
 ========================================================= */
 
@@ -55,8 +74,15 @@ const buildQueryParams = (filters) => {
   return params;
 };
 
-const generateCacheKey = (filters) =>
+/* =========================================================
+   CACHE HELPER
+========================================================= */
+
+// Include restaurant ID in the key so switching restaurants
+// cannot reuse another restaurant's cached dishes.
+const generateCacheKey = (filters, restaurantId) =>
   JSON.stringify({
+    restaurantId,
     search: filters.searchQuery,
     category: filters.selectedCategory,
     priceMin: filters.priceRange.min,
@@ -65,79 +91,149 @@ const generateCacheKey = (filters) =>
     spicy: filters.isSpicy,
     sort: filters.sortBy,
     page: filters.currentPage,
+    pageSize: filters.itemsPerPage,
   });
+
+/* =========================================================
+   ERROR HELPER
+========================================================= */
+
+const getRequestError = (err, fallbackMessage) => ({
+  message:
+    err.response?.data?.error ||
+    err.response?.data?.message ||
+    err.message ||
+    fallbackMessage,
+  status: err.response?.status,
+  details: err.response?.data,
+});
 
 /* =========================================================
    ASYNC THUNKS
 ========================================================= */
 
+/**
+ * Fetch filtered customer menu dishes.
+ */
 export const fetchMenuDishes = createAsyncThunk(
-  "menu/fetchMenuDishes",
+  "menuDishes/fetchMenuDishes",
   async (filters, thunkApi) => {
     try {
       const state = thunkApi.getState();
-      const cacheKey = generateCacheKey(filters);
+      const restaurantId = getSelectedRestaurantId(state);
 
-      if (state.menuDishes.cache[cacheKey]) {
+      if (!restaurantId) {
+        return thunkApi.rejectWithValue({
+          message: "Please select a restaurant before loading dishes.",
+        });
+      }
+
+      const cacheKey = generateCacheKey(filters, restaurantId);
+      const cachedData = state.menuDishes.cache[cacheKey];
+
+      if (cachedData) {
         return {
-          ...state.menuDishes.cache[cacheKey],
+          ...cachedData,
           cacheKey,
           fromCache: true,
         };
       }
 
       const params = buildQueryParams(filters);
-      const res = await axiosClient.get("/menu/customer/dishes/", { params });
+
+      const res = await axiosClient.get(
+        "/menu/customer/dishes",
+        getRestaurantConfig(restaurantId, { params })
+      );
 
       return {
-        results: res.data.results || [],
-        count: res.data.count || 0,
-        next: res.data.next || null,
-        previous: res.data.previous || null,
+        results: Array.isArray(res.data.results)
+          ? res.data.results
+          : [],
+        count: res.data.count ?? 0,
+        next: res.data.next ?? null,
+        previous: res.data.previous ?? null,
         cacheKey,
         fromCache: false,
+        restaurantId,
       };
     } catch (err) {
-      return thunkApi.rejectWithValue({
-        message: err.response?.data?.message || "Failed to fetch dishes",
-        status: err.response?.status,
-        details: err.response?.data,
-      });
+      return thunkApi.rejectWithValue(
+        getRequestError(err, "Failed to fetch dishes.")
+      );
     }
   }
 );
 
+/**
+ * Fetch Popular, Trending, and Quick Bites dishes.
+ */
 export const fetchQuickSections = createAsyncThunk(
-  "menu/fetchQuickSections",
+  "menuDishes/fetchQuickSections",
   async (_, thunkApi) => {
     try {
       const state = thunkApi.getState();
+      const restaurantId = getSelectedRestaurantId(state);
 
-      if (state.menuDishes.sectionsFetched) {
+      if (!restaurantId) {
+        return thunkApi.rejectWithValue({
+          message: "Please select a restaurant before loading menu sections.",
+        });
+      }
+
+      // Skip only if these sections were fetched for the same restaurant.
+      if (
+        state.menuDishes.sectionsFetched &&
+        state.menuDishes.sectionsRestaurantId === restaurantId
+      ) {
         return thunkApi.rejectWithValue({ skipError: true });
       }
 
+      const requestConfig = (params) =>
+        getRestaurantConfig(restaurantId, { params });
+
       const [popularRes, trendingRes, quickRes] = await Promise.all([
-        axiosClient.get("/menu/customer/dishes/", {
-          params: { is_popular: true, page_size: 8 },
-        }),
-        axiosClient.get("/menu/customer/dishes/", {
-          params: { is_trending: true, page_size: 8 },
-        }),
-        axiosClient.get("/menu/customer/dishes/", {
-          params: { is_quick_bites: true, page_size: 8 },
-        }),
+        axiosClient.get(
+          "/menu/customer/dishes",
+          requestConfig({
+            is_popular: true,
+            page_size: 8,
+          })
+        ),
+
+        axiosClient.get(
+          "/menu/customer/dishes",
+          requestConfig({
+            is_trending: true,
+            page_size: 8,
+          })
+        ),
+
+        axiosClient.get(
+          "/menu/customer/dishes",
+          requestConfig({
+            is_quick_bites: true,
+            page_size: 8,
+          })
+        ),
       ]);
 
       return {
-        popular: popularRes.data.results || [],
-        trending: trendingRes.data.results || [],
-        quickBites: quickRes.data.results || [],
+        popular: Array.isArray(popularRes.data.results)
+          ? popularRes.data.results
+          : [],
+        trending: Array.isArray(trendingRes.data.results)
+          ? trendingRes.data.results
+          : [],
+        quickBites: Array.isArray(quickRes.data.results)
+          ? quickRes.data.results
+          : [],
+        restaurantId,
       };
     } catch (err) {
-      return thunkApi.rejectWithValue({
-        message: "Failed to fetch sections",
-      });
+      return thunkApi.rejectWithValue(
+        getRequestError(err, "Failed to fetch menu sections.")
+      );
     }
   }
 );
@@ -149,7 +245,10 @@ export const fetchQuickSections = createAsyncThunk(
 const initialFilters = {
   searchQuery: "",
   selectedCategory: "all",
-  priceRange: { min: 0, max: 10000 },
+  priceRange: {
+    min: 0,
+    max: 10000,
+  },
   isVeg: null,
   isSpicy: null,
   sortBy: "",
@@ -162,20 +261,30 @@ const initialState = {
   popular: [],
   trending: [],
   quickBites: [],
+
   filters: initialFilters,
+
   pagination: {
     totalItems: 0,
     totalPages: 0,
     hasNext: false,
     hasPrevious: false,
   },
+
   cache: {},
+
   loading: false,
   sectionsLoading: false,
+
   error: null,
   sectionsError: null,
-  fetched: true,
+
+  fetched: false,
   sectionsFetched: false,
+
+  // Track which restaurant supplied the current data.
+  dishesRestaurantId: null,
+  sectionsRestaurantId: null,
 };
 
 /* =========================================================
@@ -185,6 +294,7 @@ const initialState = {
 const menuDishesSlice = createSlice({
   name: "menuDishes",
   initialState,
+
   reducers: {
     setSearchQuery(state, action) {
       state.filters.searchQuery = action.payload;
@@ -201,7 +311,6 @@ const menuDishesSlice = createSlice({
       state.filters.currentPage = 1;
     },
 
-    // 🔥 FIXED to match your Menu.jsx
     setIsVeg(state, action) {
       state.filters.isVeg = action.payload;
       state.filters.currentPage = 1;
@@ -224,11 +333,11 @@ const menuDishesSlice = createSlice({
     resetMenu(state) {
       return {
         ...initialState,
+
+        // Preserve the cache, but keep restaurant-specific keys.
         cache: state.cache,
-        popular: state.popular,
-        trending: state.trending,
-        quickBites: state.quickBites,
-        sectionsFetched: state.sectionsFetched,
+
+        filters: initialFilters,
       };
     },
 
@@ -236,29 +345,68 @@ const menuDishesSlice = createSlice({
       state.error = null;
       state.sectionsError = null;
     },
+
+    // Call this when the user switches restaurants.
+    clearMenuForRestaurantChange(state) {
+      state.dishes = [];
+      state.popular = [];
+      state.trending = [];
+      state.quickBites = [];
+
+      state.pagination = initialState.pagination;
+
+      state.loading = false;
+      state.sectionsLoading = false;
+
+      state.error = null;
+      state.sectionsError = null;
+
+      state.fetched = false;
+      state.sectionsFetched = false;
+
+      state.dishesRestaurantId = null;
+      state.sectionsRestaurantId = null;
+
+      // Keep the cache because its keys include restaurant IDs.
+    },
   },
 
   extraReducers: (builder) => {
     builder
+      /* -----------------------------------------------
+         FILTERED DISHES: PENDING
+      ------------------------------------------------ */
       .addCase(fetchMenuDishes.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
 
+      /* -----------------------------------------------
+         FILTERED DISHES: SUCCESS
+      ------------------------------------------------ */
       .addCase(fetchMenuDishes.fulfilled, (state, action) => {
-        const { results, count, next, previous, cacheKey, fromCache } =
-          action.payload;
+        const {
+          results,
+          count,
+          next,
+          previous,
+          cacheKey,
+          fromCache,
+          restaurantId,
+        } = action.payload;
 
         state.loading = false;
         state.fetched = true;
+
         state.dishes = results;
+        state.dishesRestaurantId = restaurantId;
 
         state.pagination.totalItems = count;
         state.pagination.totalPages = Math.ceil(
           count / state.filters.itemsPerPage
         );
-        state.pagination.hasNext = !!next;
-        state.pagination.hasPrevious = !!previous;
+        state.pagination.hasNext = Boolean(next);
+        state.pagination.hasPrevious = Boolean(previous);
 
         if (!fromCache && cacheKey) {
           state.cache[cacheKey] = {
@@ -266,37 +414,75 @@ const menuDishesSlice = createSlice({
             count,
             next,
             previous,
+            restaurantId,
           };
         }
       })
 
+      /* -----------------------------------------------
+         FILTERED DISHES: FAILURE
+      ------------------------------------------------ */
       .addCase(fetchMenuDishes.rejected, (state, action) => {
         state.loading = false;
+
+        // Do not replace a real error with the cache-skip case.
         state.error = {
-          message: action.payload?.message || "Fetch failed",
+          message: action.payload?.message || "Failed to fetch dishes.",
+          status: action.payload?.status,
+          details: action.payload?.details,
         };
       })
 
+      /* -----------------------------------------------
+         QUICK SECTIONS: PENDING
+      ------------------------------------------------ */
       .addCase(fetchQuickSections.pending, (state) => {
         state.sectionsLoading = true;
+        state.sectionsError = null;
       })
 
+      /* -----------------------------------------------
+         QUICK SECTIONS: SUCCESS
+      ------------------------------------------------ */
       .addCase(fetchQuickSections.fulfilled, (state, action) => {
+        const {
+          popular,
+          trending,
+          quickBites,
+          restaurantId,
+        } = action.payload;
+
         state.sectionsLoading = false;
         state.sectionsFetched = true;
-        state.popular = action.payload.popular;
-        state.trending = action.payload.trending;
-        state.quickBites = action.payload.quickBites;
+
+        state.popular = popular;
+        state.trending = trending;
+        state.quickBites = quickBites;
+
+        state.sectionsRestaurantId = restaurantId;
       })
 
+      /* -----------------------------------------------
+         QUICK SECTIONS: FAILURE / SKIP
+      ------------------------------------------------ */
       .addCase(fetchQuickSections.rejected, (state, action) => {
         state.sectionsLoading = false;
+
         if (!action.payload?.skipError) {
-          state.sectionsError = { message: "Section fetch failed" };
+          state.sectionsError = {
+            message:
+              action.payload?.message || "Failed to fetch menu sections.",
+            status: action.payload?.status,
+            details: action.payload?.details,
+          };
         }
       });
   },
 });
+
+/* =========================================================
+   ACTIONS
+========================================================= */
 
 export const {
   setSearchQuery,
@@ -308,6 +494,7 @@ export const {
   setCurrentPage,
   resetMenu,
   clearError,
+  clearMenuForRestaurantChange,
 } = menuDishesSlice.actions;
 
 export default menuDishesSlice.reducer;
@@ -320,12 +507,19 @@ export const selectDishes = (state) => state.menuDishes.dishes;
 export const selectPopular = (state) => state.menuDishes.popular;
 export const selectTrending = (state) => state.menuDishes.trending;
 export const selectQuickBites = (state) => state.menuDishes.quickBites;
+
 export const selectFilters = (state) => state.menuDishes.filters;
 export const selectPagination = (state) => state.menuDishes.pagination;
+
 export const selectLoading = (state) => state.menuDishes.loading;
 export const selectSectionsLoading = (state) =>
   state.menuDishes.sectionsLoading;
+
 export const selectError = (state) => state.menuDishes.error;
+export const selectSectionsError = (state) =>
+  state.menuDishes.sectionsError;
+
 export const selectSectionsFetched = (state) =>
   state.menuDishes.sectionsFetched;
+
 export const selectFetched = (state) => state.menuDishes.fetched;

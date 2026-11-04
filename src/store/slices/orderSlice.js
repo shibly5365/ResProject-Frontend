@@ -9,37 +9,37 @@ import { v4 as uuidv4 } from "uuid";
 export const createOrder = createAsyncThunk(
   "order/create",
   async (
-    { table_public_id, special_request, items, user_latitude, user_longitude },
+    {
+      restaurantPublicId,
+      table_public_id,
+      special_request,
+      items,
+    },
     thunkApi
   ) => {
     try {
-      const idempotencyKey = uuidv4();
-
       const res = await axiosClient.post(
-        "/order/customer/create/",
+        "/order/customer/create",
         {
           table_public_id,
           special_request,
           items,
-          user_latitude,  // ✨ New: Send location to backend
-          user_longitude, // ✨ New: Send location to backend
         },
         {
           headers: {
-            "X-Idempotency-Key": idempotencyKey,
+            "X-Idempotency-Key": uuidv4(),
+            "X-Restaurant-Id": restaurantPublicId,
           },
         }
       );
 
-      return res.data; // unified order response
+      return res.data;
     } catch (err) {
-      // Return the specific location error string if it exists, otherwise return the whole error object
-      const errorMessage =
-        err.response?.data?.location ||
-        err.response?.data ||
-        { message: "Failed to create order" };
-
-      return thunkApi.rejectWithValue(errorMessage);
+      return thunkApi.rejectWithValue(
+        err.response?.data || {
+          message: "Failed to create order",
+        }
+      );
     }
   }
 );
@@ -49,7 +49,7 @@ export const fetchOrders = createAsyncThunk(
   "order/fetchAll",
   async (_, thunkApi) => {
     try {
-      const res = await axiosClient.get("/order/customer/all-orders/");
+      const res = await axiosClient.get("/order/customer/all-orders");
       return res.data; // { orders }
     } catch (err) {
       return thunkApi.rejectWithValue(
@@ -105,8 +105,8 @@ const orderSlice = createSlice({
       })
       .addCase(createOrder.fulfilled, (state, action) => {
         state.loading = false;
-        state.currentOrder = action.payload.order;
-        state.orders.unshift(action.payload.order); // add to history
+        state.currentOrder = action.payload.order || action.payload;
+        state.orders.unshift(action.payload.order || action.payload);
       })
       .addCase(createOrder.rejected, (state, action) => {
         state.loading = false;
@@ -120,7 +120,7 @@ const orderSlice = createSlice({
       })
       .addCase(fetchOrders.fulfilled, (state, action) => {
         state.loading = false;
-        state.orders = action.payload.orders;
+        state.orders = Array.isArray(action.payload) ? action.payload : (action.payload.orders || action.payload.results || []);
         state.fetched = true;
       })
       .addCase(fetchOrders.rejected, (state, action) => {
@@ -131,17 +131,17 @@ const orderSlice = createSlice({
 
       // ---------- CANCEL ----------
       .addCase(cancelOrder.fulfilled, (state, action) => {
-        const updatedOrder = action.payload.order;
+        const updatedOrder = action.payload.order || action.payload;
 
         state.orders = state.orders.map((order) =>
-          order.order_id === updatedOrder.order_id
+          (order.order_id || order.id) === (updatedOrder.order_id || updatedOrder.id)
             ? updatedOrder
             : order
         );
 
         if (
           state.currentOrder &&
-          state.currentOrder.order_id === updatedOrder.order_id
+          (state.currentOrder.order_id || state.currentOrder.id) === (updatedOrder.order_id || updatedOrder.id)
         ) {
           state.currentOrder = updatedOrder;
         }

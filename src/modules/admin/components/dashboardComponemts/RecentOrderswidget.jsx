@@ -7,6 +7,7 @@ import {
   selectAdminOrderFetched,
   initialOrderFilters,
 } from "../../../../store/slices/restaurantAdminSlice/adminOrderSlice";
+import { formatMoney } from "../../../../utils/formatMoney";
 
 /* ─── helpers ─────────────────────────────────────────────── */
 
@@ -65,6 +66,7 @@ const OrderRow = ({ order, index }) => {
   const pc = PAYMENT_CFG[order.payment_status] || { label: order.payment_status, cls: "text-gray-500 dark:text-gray-400" };
 
   const firstDish = order.items?.[0];
+  
   const extraCount = (order.items?.length ?? 1) - 1;
 
   return (
@@ -79,15 +81,15 @@ const OrderRow = ({ order, index }) => {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-sm font-semibold text-gray-800 dark:text-gray-100 font-mono tracking-tight">
-            {order.order_id}
+            {order.publicId}
           </span>
           <span className="hidden sm:inline text-xs text-gray-400 dark:text-gray-500">·</span>
           <span className="hidden sm:inline text-xs text-gray-500 dark:text-gray-400 truncate">
-            {order.table?.table_number} — {order.table?.zone_name}
+            {order.tableNumber} — {order.zoneName}
           </span>
         </div>
         <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">
-          {firstDish?.name ?? "—"}
+          {firstDish?.dishName ?? "—"}
           {extraCount > 0 && (
             <span className="ml-1 text-gray-400 dark:text-gray-600">+{extraCount} more</span>
           )}
@@ -100,13 +102,13 @@ const OrderRow = ({ order, index }) => {
       </span>
 
       <div className="text-right shrink-0">
-        <p className="text-sm font-bold text-gray-800 dark:text-gray-100">₹{order.total}</p>
+        <p className="text-sm font-bold text-gray-800 dark:text-gray-100">{formatMoney(order.total)}</p>
         <p className={`text-[11px] font-medium ${pc.cls}`}>{pc.label}</p>
       </div>
 
       <div className="hidden md:block text-right shrink-0 min-w-[52px]">
-        <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{fmtTime(order.created_at)}</p>
-        <p className="text-[11px] text-gray-400 dark:text-gray-600">{fmtDate(order.created_at)}</p>
+        <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{fmtTime(order.createdAt)}</p>
+        <p className="text-[11px] text-gray-400 dark:text-gray-600">{fmtDate(order.createdAt)}</p>
       </div>
     </div>
   );
@@ -128,6 +130,7 @@ export default function RecentOrdersWidget({ onShowAll }) {
 
   // Max 10 orders
   const recent = allOrders.slice(0, 10);
+  
 
   return (
     <>
@@ -201,7 +204,7 @@ export default function RecentOrdersWidget({ onShowAll }) {
             </div>
           ) : (
             recent.map((order, i) => (
-              <OrderRow key={order.order_id} order={order} index={i} />
+              <OrderRow key={order.publicId} order={order} index={i} />
             ))
           )}
         </div>

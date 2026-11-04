@@ -7,12 +7,16 @@ import { loginSchema } from "../../../validations/loginSchema";
 import useTheme from "../../../hooks/useTheme";
 import axiosClient from "../../../api/axiosClient";
 import { auth } from "../../../firebase/firebaseConfig";
-
+import { useDispatch } from "react-redux";
+import { fetchRestaurantDetails } from "../../../store/slices/restaurantDetailsSlice";
 import ErrorOverlay from "../../../components/ui/ErrorOverlay";
 
 export default function UserLogin() {
+  const dispatch = useDispatch();
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
+  const [restaurantReady, setRestaurantReady] = useState(false);
+  const [restaurantLoading, setRestaurantLoading] = useState(true);
   const {
     restaurant_id,
     current_table_id,
@@ -23,16 +27,82 @@ export default function UserLogin() {
   } = useParams();
 
   useEffect(() => {
-    localStorage.setItem(
-      "session_details",
-      JSON.stringify({
-        table_number,
-        restaurant_name,
-        current_table_id,
-        zone_id,
-      }),
-    );
-  }, [table_number, restaurant_name, zone_id]);
+    let cancelled = false;
+
+    const initializeQrRestaurant = async () => {
+      try {
+        setRestaurantLoading(true);
+        setRestaurantReady(false);
+
+        if (!restaurant_id) {
+          throw new Error("Restaurant public ID is missing from QR URL.");
+        }
+
+        // Save the QR session using the public ID.
+        const sessionDetails = {
+          restaurant_id,
+          current_table_id,
+          qr_code_token,
+          table_number,
+          restaurant_name,
+          zone_id,
+        };
+
+        localStorage.setItem(
+          "session_details",
+          JSON.stringify(sessionDetails)
+        );
+
+        // Fetch the actual restaurant record using its public ID.
+        const restaurant = await dispatch(
+          fetchRestaurantDetails(restaurant_id)
+        ).unwrap();
+
+        // Verify that the backend returned the requested restaurant.
+        if (restaurant?.publicId !== restaurant_id) {
+          throw new Error(
+            "The restaurant returned by the server does not match this QR code."
+          );
+        }
+
+        if (!restaurant.isActive) {
+          throw new Error("This restaurant is currently inactive.");
+        }
+
+        if (!cancelled) {
+          setRestaurantReady(true);
+        }
+      } catch (error) {
+        console.error("QR RESTAURANT INITIALIZATION ERROR:", error);
+
+        if (!cancelled) {
+          setError(
+            typeof error === "string"
+              ? error
+              : error?.message || "Unable to initialize restaurant."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setRestaurantLoading(false);
+        }
+      }
+    };
+
+    initializeQrRestaurant();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    dispatch,
+    restaurant_id,
+    current_table_id,
+    qr_code_token,
+    table_number,
+    restaurant_name,
+    zone_id,
+  ]);
 
   const [error, setError] = useState(null);
   const [showError, setShowError] = useState(false);
@@ -68,71 +138,90 @@ export default function UserLogin() {
     }
   };
 
+
   const handleSubmit = async (values, { setSubmitting }) => {
     setError(null);
-    const { mobile_number } = values;
 
-    if (!mobile_number || mobile_number.length < 10) {
-      setError("Enter a valid 10-digit mobile number.");
+    const submittedDigits = String(values.mobile_number || "").replace(/\D/g, "");
+    const mobileNumber = submittedDigits.length === 12 && submittedDigits.startsWith("91")
+      ? submittedDigits.slice(2)
+      : submittedDigits;
+
+    if (!/^[6-9]\d{9}$/.test(mobileNumber)) {
+      setError("Enter a valid 10-digit Indian mobile number.");
       setSubmitting(false);
       return;
     }
 
+    if (!restaurantReady) {
+  setError(
+    "Restaurant is still loading. Please wait and try again."
+  );
+  setSubmitting(false);
+  return;
+}
+    const fullMobileNumber = `+91${mobileNumber}`;
+
     try {
+      // 1. Check whether the customer exists
       const res = await axiosClient.post("/auth/check-user/", {
         restaurant_id,
-        mobile_number: "+91" + mobile_number,
+        mobile_number: fullMobileNumber,
         current_table_id,
         qr_code_token,
       });
 
-      if (res.status === 200 && !res.data.exists) {
+      // 2. If customer does not exist, redirect to registration
+      if (!res.data.exists) {
         navigate("/customer/signup", {
           state: {
             restaurant_id,
-            mobile_number,
+            mobile_number: mobileNumber,
             current_table_id,
             qr_code_token,
           },
         });
         return;
       }
-    } catch (err) {
-      setError(
-        err?.response?.data?.errors || "Server error while checking user.",
-      );
-      setSubmitting(false);
-      return;
-    }
 
-    try {
+      // 3. Existing customer: send Firebase phone OTP
       setLoadingOtp(true);
+
       setupRecaptcha();
 
       const confirmation = await signInWithPhoneNumber(
         auth,
-        "+91" + mobile_number,
-        recaptchaVerifierRef.current,
+        fullMobileNumber,
+        recaptchaVerifierRef.current
       );
 
       window.confirmationResult = confirmation;
+
+      // 4. Navigate to OTP verification
       navigate("/customer/verify-otp", {
         state: {
           flow: "login",
           restaurant_id,
-          mobile_number,
+          mobile_number: mobileNumber,
           current_table_id,
           qr_code_token,
         },
       });
     } catch (err) {
-      console.error("sendOtp error:", err);
-      setError(err?.message || "Failed to send OTP.");
+      console.error("Customer login error:", err);
+
+      setError(
+        err?.response?.data?.error ||
+        err?.response?.data?.errors ||
+        err?.message ||
+        "Unable to continue. Please try again."
+      );
     } finally {
       setLoadingOtp(false);
       setSubmitting(false);
     }
   };
+
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center gradient-bg text-gray-900 dark:text-gray-100 p-4 font-body overflow-hidden relative selection:bg-purple-500/30">
@@ -228,10 +317,9 @@ export default function UserLogin() {
                           text-gray-900 dark:text-white placeholder-gray-400 
                           transition-all duration-200
                           focus:outline-none focus:bg-white dark:focus:bg-gray-800
-                          ${
-                            errors.mobile_number && touched.mobile_number
-                              ? "border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
-                              : "border-gray-200 dark:border-gray-700 focus:border-purple-500 focus:ring-4 focus:ring-purple-500/10 hover:border-purple-300 dark:hover:border-purple-700"
+                          ${errors.mobile_number && touched.mobile_number
+                            ? "border-red-400 focus:border-red-500 focus:ring-4 focus:ring-red-500/10"
+                            : "border-gray-200 dark:border-gray-700 focus:border-purple-500 focus:ring-4 focus:ring-purple-500/10 hover:border-purple-300 dark:hover:border-purple-700"
                           }
                         `}
                       />

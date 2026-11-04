@@ -6,8 +6,8 @@ export const fetchWaiterZones = createAsyncThunk(
   "waiter/zones",
   async (_, thunkApi) => {
     try {
-      const res = await axiosClient.get("/auth/waiter/zones/");
-      return res.data;
+      const res = await axiosClient.get("/auth/waiter/zones");
+      return res.data.results;
     } catch (err) {
       return thunkApi.rejectWithValue(
         err.response?.data || { message: "Failed to fetch zones" }

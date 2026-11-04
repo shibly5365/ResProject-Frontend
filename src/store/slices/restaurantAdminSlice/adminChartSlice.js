@@ -28,12 +28,14 @@ export const fetchAdminDashboard = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const res = await axiosClient.get(ORDER_STATUS_API);
-
-      // Store raw backend response directly
-      return res.data;
+      return res.data.Result;
     } catch (err) {
+      console.error("Dashboard Fetch Error:", err.response?.data || err);
+
       return rejectWithValue(
-        err.response?.data?.detail ?? "Failed to fetch dashboard data",
+        err.response?.data?.message ||
+          err.response?.data?.detail ||
+          "Failed to fetch dashboard data",
       );
     }
   },
@@ -44,7 +46,8 @@ export const fetchKitchenDashboard = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const res = await axiosClient.get(KITCHEN_STATUS_API);
-      return res.data;
+
+      return res.data.Results;
     } catch (err) {
       return rejectWithValue(
         err.response?.data?.detail ?? "Failed to fetch kitchen stats",
@@ -57,13 +60,19 @@ export const fetchHourlySales = createAsyncThunk(
   "adminDashboard/fetchHourlySales",
   async (date, { rejectWithValue }) => {
     try {
+      if (!date) {
+        return rejectWithValue("Date is required");
+      }
+
       const res = await axiosClient.get(HOURLY_SALES_API, {
         params: { date },
       });
       return res.data;
     } catch (err) {
       return rejectWithValue(
-        err.response?.data?.detail ?? "Failed to fetch hourly sales",
+        err.response?.data?.error ||
+          err.response?.data?.detail ||
+          "Failed to fetch hourly sales",
       );
     }
   },
@@ -307,8 +316,5 @@ export const selectCustomerStats = (s) => s.adminDashboard.customerStats;
 export const selectCustomerStatsLoading = (s) =>
   s.adminDashboard.customerStatsLoading;
 
-
-export const selectDishStats = (s) =>
-  s.adminDashboard.dishStats;
-export const selectDishStatsLoading = (s) =>
-  s.adminDashboard.dishStatsLoading;
+export const selectDishStats = (s) => s.adminDashboard.dishStats;
+export const selectDishStatsLoading = (s) => s.adminDashboard.dishStatsLoading;

@@ -6,12 +6,41 @@ export const fetchCategories = createAsyncThunk(
   "customer/categories",
   async (_, thunkApi) => {
     try {
-      const res = await axiosClient.get("/menu/customer/categories/");
-      return res.data.results;
+      const state = thunkApi.getState();
+      const selectedRestaurant = state.restaurantDetails?.restaurant;
+
+      const restaurantId = selectedRestaurant?.publicId;
+
+      console.log("SELECTED RESTAURANT:", selectedRestaurant);
+      console.log("RESTAURANT PUBLIC ID:", restaurantId);
+
+      if (!restaurantId) {
+        return thunkApi.rejectWithValue({
+          message: "Please select a restaurant first.",
+        });
+      }
+
+      const res = await axiosClient.get("/menu/customer/categories", {
+        headers: {
+          "X-Restaurant-Id": restaurantId,
+        },
+      });
+
+      // The backend currently returns an array directly.
+      const categories = Array.isArray(res.data)
+        ? res.data
+        : (res.data?.results ?? res.data?.categories ?? []);
+
+      return categories;
     } catch (err) {
-      return thunkApi.rejectWithValue(
-        err.response?.data || { message: "Failed to fetch categories" },
-      );
+      return thunkApi.rejectWithValue({
+        message:
+          err.response?.data?.error ||
+          err.response?.data?.message ||
+          err.message ||
+          "Failed to fetch categories",
+        status: err.response?.status,
+      });
     }
   },
 );

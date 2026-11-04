@@ -4,6 +4,7 @@ import { setLogoutHandler } from "./api/axiosClient";
 import store from "./store";
 import { logoutUser, refreshSession } from "./store/slices/authSlices/authSlice";
 import DineFlowLoader from "./components/ui/DineFlowLoader";
+import { Toaster } from "react-hot-toast";
 
 export default function App() {
   const [appReady, setAppReady] = useState(false);
@@ -39,6 +40,20 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
+       <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 3000,
+          style: {
+            background: "#18181b",
+            color: "#fff",
+            border: "1px solid #27272a",
+            borderRadius: "14px",
+            padding: "14px 16px",
+            fontSize: "13px",
+          },
+        }}
+      />
       <AppRoutes />
     </div>
   );

@@ -29,18 +29,20 @@ import {
   fetchWaiterOrders,
   setWaiterFilters,
 } from "../../../store/slices/waiterSlice/waiterOrderSlice";
+import toast from "react-hot-toast";
+import { confirmLogout } from "../../../utils/confirmLogout";
 
 /* ═══════════════════════════════════════════════
    CONFIG
 ═══════════════════════════════════════════════ */
 
 const STATUS_CONFIG = {
-  CREATED:   { label: "Placed",    color: "#7c3aed", bg: "#ede9fe" },
-  PAID:      { label: "Paid",      color: "#0369a1", bg: "#e0f2fe" },
-  ACCEPTED:  { label: "Accepted",  color: "#b45309", bg: "#fef3c7" },
-  PREPARING: { label: "Cooking",   color: "#c2410c", bg: "#ffedd5" },
-  READY:     { label: "Ready",     color: "#15803d", bg: "#dcfce7" },
-  COMPLETED: { label: "Done",      color: "#0f766e", bg: "#ccfbf1" },
+  CREATED: { label: "Placed", color: "#7c3aed", bg: "#ede9fe" },
+  PAID: { label: "Paid", color: "#0369a1", bg: "#e0f2fe" },
+  ACCEPTED: { label: "Accepted", color: "#b45309", bg: "#fef3c7" },
+  PREPARING: { label: "Cooking", color: "#c2410c", bg: "#ffedd5" },
+  READY: { label: "Ready", color: "#15803d", bg: "#dcfce7" },
+  COMPLETED: { label: "Done", color: "#0f766e", bg: "#ccfbf1" },
   CANCELLED: { label: "Cancelled", color: "#6b7280", bg: "#f3f4f6" },
 };
 
@@ -52,10 +54,10 @@ const ACTIVE_STATUSES = ["CREATED", "PAID", "ACCEPTED", "PREPARING", "READY"];
 
 const formatAge = (d) => {
   const diff = Math.floor((Date.now() - new Date(d)) / 60000);
-  if (diff < 1)  return "just now";
+  if (diff < 1) return "just now";
   if (diff < 60) return `${diff}m ago`;
   const h = Math.floor(diff / 60);
-  if (h < 24)    return `${h}h ago`;
+  if (h < 24) return `${h}h ago`;
   return new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 };
 
@@ -146,11 +148,11 @@ function Section({ title, icon: Icon, accent = "#7c3aed", children, trailing }) 
 ═══════════════════════════════════════════════ */
 
 export default function WaiterProfile() {
-  const dispatch   = useAppDispatch();
-  const navigate   = useNavigate();
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("profile");
 
-  const user    = useAppSelector((s) => s.auth.user);
+  const user = useAppSelector((s) => s.auth.user);
   const { orders = [], fetched, loading, count } =
     useAppSelector((s) => s.waiterOrder);
 
@@ -160,8 +162,8 @@ export default function WaiterProfile() {
   }, [fetched, dispatch]);
 
   /* ── Derived ── */
-  const activeOrders    = orders.filter((o) => ACTIVE_STATUSES.includes(o.status));
-  const readyOrders     = orders.filter((o) => o.status === "READY");
+  const activeOrders = orders.filter((o) => ACTIVE_STATUSES.includes(o.status));
+  const readyOrders = orders.filter((o) => o.status === "READY");
   const completedOrders = orders.filter((o) => o.status === "COMPLETED");
   const cancelledOrders = orders.filter((o) => o.status === "CANCELLED");
 
@@ -169,13 +171,23 @@ export default function WaiterProfile() {
     (sum, o) => sum + parseFloat(o.total || 0), 0
   );
 
-  const handleLogout = () => dispatch(logoutUser());
+  const handleLogout = () => {
+    confirmLogout(async () => {
+      try {
+        await dispatch(logoutUser()).unwrap();
+        navigate("/", { replace: true });
+      } catch (error) {
+        console.error("Logout failed:", error);
+        toast.error("Logout failed. Please try again.");
+      }
+    });
+  };
 
   /* ═══════════════════ TABS */
   const TABS = [
-    { value: "profile",  label: "Profile" },
-    { value: "orders",   label: "Orders" },
-    { value: "stats",    label: "Stats" },
+    { value: "profile", label: "Profile" },
+    { value: "orders", label: "Orders" },
+    { value: "stats", label: "Stats" },
   ];
 
   return (
@@ -242,9 +254,9 @@ export default function WaiterProfile() {
 
         {/* ═════════ QUICK STATS ════════ */}
         <div className="flex gap-2">
-          <StatTile icon={ClipboardList} label="Total"     value={count || orders.length} color="#7c3aed" />
-          <StatTile icon={Zap}           label="Active"    value={activeOrders.length}    color="#15803d" />
-          <StatTile icon={Check}         label="Completed" value={completedOrders.length} color="#0369a1" />
+          <StatTile icon={ClipboardList} label="Total" value={count || orders.length} color="#7c3aed" />
+          <StatTile icon={Zap} label="Active" value={activeOrders.length} color="#15803d" />
+          <StatTile icon={Check} label="Completed" value={completedOrders.length} color="#0369a1" />
         </div>
 
         {/* ═════════ TABS ════════ */}
@@ -253,11 +265,10 @@ export default function WaiterProfile() {
             <button
               key={tab.value}
               onClick={() => setActiveTab(tab.value)}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                activeTab === tab.value
+              className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all ${activeTab === tab.value
                   ? "bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-md shadow-violet-500/30"
                   : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700"
-              }`}
+                }`}
             >
               {tab.label}
             </button>
@@ -322,10 +333,10 @@ export default function WaiterProfile() {
             <Section title="Quick Actions" icon={ChefHat} accent="#7c3aed">
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { to: "/waiter/orders",       icon: ClipboardList, label: "All Orders",    color: "#7c3aed" },
-                  { to: "/waiter/tables",        icon: MapPin,        label: "Tables",         color: "#0369a1" },
-                  { to: "/waiter/menu",          icon: UtensilsCrossed, label: "Menu",         color: "#b45309" },
-                  { to: "/waiter/kitchen-view",  icon: ChefHat,       label: "Kitchen View",  color: "#c2410c" },
+                  { to: "/waiter/orders", icon: ClipboardList, label: "All Orders", color: "#7c3aed" },
+                  { to: "/waiter/tables", icon: MapPin, label: "Tables", color: "#0369a1" },
+                  { to: "/waiter/menu", icon: UtensilsCrossed, label: "Menu", color: "#b45309" },
+                  { to: "/waiter/kitchen-view", icon: ChefHat, label: "Kitchen View", color: "#c2410c" },
                 ].map(({ to, icon: Icon, label, color }) => (
                   <Link
                     key={to}
@@ -447,11 +458,11 @@ export default function WaiterProfile() {
             <Section title="Order Breakdown" icon={TrendingUp} accent="#0369a1">
               <div className="space-y-3">
                 {[
-                  { label: "Total Orders",    value: count || orders.length,  color: "#7c3aed" },
-                  { label: "Active",          value: activeOrders.length,     color: "#15803d" },
-                  { label: "Ready to Serve",  value: readyOrders.length,      color: "#15803d" },
-                  { label: "Completed",       value: completedOrders.length,  color: "#0f766e" },
-                  { label: "Cancelled",       value: cancelledOrders.length,  color: "#6b7280" },
+                  { label: "Total Orders", value: count || orders.length, color: "#7c3aed" },
+                  { label: "Active", value: activeOrders.length, color: "#15803d" },
+                  { label: "Ready to Serve", value: readyOrders.length, color: "#15803d" },
+                  { label: "Completed", value: completedOrders.length, color: "#0f766e" },
+                  { label: "Cancelled", value: cancelledOrders.length, color: "#6b7280" },
                 ].map(({ label, value }) => (
                   <div key={label} className="flex items-center justify-between">
                     <span className="text-[12px] text-slate-500 dark:text-slate-400">{label}</span>
@@ -511,9 +522,9 @@ export default function WaiterProfile() {
             <Section title="Account Details" icon={User} accent="#6b7280">
               <div className="space-y-3">
                 {[
-                  { label: "Name",  value: user?.name || user?.username || "—" },
+                  { label: "Name", value: user?.name || user?.username || "—" },
                   { label: "Email", value: user?.email || "—" },
-                  { label: "Role",  value: "Waiter" },
+                  { label: "Role", value: "Waiter" },
                   ...(user?.phone ? [{ label: "Phone", value: user.phone }] : []),
                 ].map(({ label, value }) => (
                   <div key={label} className="flex items-center justify-between gap-4">

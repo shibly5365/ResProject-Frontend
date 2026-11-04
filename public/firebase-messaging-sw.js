@@ -17,7 +17,6 @@ if (firebaseConfig.apiKey) {
   const messaging = firebase.messaging();
 
   messaging.onBackgroundMessage((payload) => {
-    console.log("🔥 Background FCM received:", payload);
     self.registration.showNotification(
       payload.notification.title,
       {

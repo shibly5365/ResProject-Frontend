@@ -198,9 +198,9 @@ const SECTION_META = [
 
 /* ── Section row — memoized ───── */
 const SectionRow = memo(function SectionRow({ meta, dishes, onShowAll }) {
-  if (!dishes?.length) return null;
+  const slicedDishes = useMemo(() => (dishes || []).slice(0, 6), [dishes]);
+  if (!slicedDishes.length) return null;
   const Icon = meta.icon;
-  const slicedDishes = useMemo(() => dishes.slice(0, 6), [dishes]);
 
   return (
     <div>

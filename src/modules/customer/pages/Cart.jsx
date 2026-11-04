@@ -200,7 +200,10 @@ export default function Cart() {
 
     if (createOrder.fulfilled.match(action)) {
       dispatch(clearCart());
-      setShowSuccess(true);
+      const createdOrder = action.payload?.order || action.payload;
+      const createdOrderId = createdOrder?.id || createdOrder?.publicId || createdOrder?.order_id;
+      if (createdOrderId) navigate(`/customer/orders/${encodeURIComponent(createdOrderId)}`);
+      else setShowSuccess(true);
     } else {
       const rawErrorMessage = extractErrorMessage(action.payload);
       const formattedErrorMessage = formatDistanceError(rawErrorMessage);
@@ -216,7 +219,7 @@ export default function Cart() {
 
   const hasDiscount = totalSavings > 0 && parsedOriginalSubtotal > 0;
 
-  const tax = parsedSubtotal * 0.18;
+  const tax = parsedSubtotal * 0.05;
   const total = parsedSubtotal + tax;
 
   return (
@@ -499,7 +502,7 @@ export default function Cart() {
 
                   <div className="flex justify-between items-center text-sm">
                     <span className="text-gray-600 dark:text-gray-400">
-                      Tax (18%)
+                      Tax (5%)
                     </span>
                     <span className="text-gray-900 dark:text-white">
                       ₹{tax.toFixed(2)}

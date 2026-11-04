@@ -100,7 +100,6 @@ const PAYMENT_CONFIG = {
 const STATUS_TABS = [
   { value: "all", label: "All" },
   { value: "CREATED", label: "Placed" },
-  { value: "PAID", label: "Paid" },
   { value: "ACCEPTED", label: "Accepted" },
   { value: "PREPARING", label: "Cooking" },
   { value: "READY", label: "Ready" },
@@ -149,11 +148,37 @@ const formatAge = (d) => {
 };
 
 const shortId = (id) => id?.replace("ORD-", "") ?? "—";
-const fmt = (v) => parseFloat(v || 0).toFixed(0);
-const fmt2 = (v) => parseFloat(v || 0).toFixed(2);
+const getNumericValue = (value) => {
+  if (value == null || value === "") return 0;
+
+  if (typeof value === "object") {
+    value =
+      value.$numberDecimal ??
+      value.numberDecimal ??
+      value.toString();
+  }
+
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+};
+
+const fmt = (value) => getNumericValue(value).toFixed(2);
+const fmt2 = fmt;
+
 const getTable = (order) => ({
-  number: order.table?.table_number ?? null,
-  zone: order.table?.zone_name ?? null,
+  number:
+    order.tableNumber ??
+    order.table_number ??
+    order.table?.tableNumber ??
+    order.table?.table_number ??
+    null,
+
+  zone:
+    order.zoneName ??
+    order.zone_name ??
+    order.table?.zoneName ??
+    order.table?.zone_name ??
+    null,
 });
 
 /* ═══════════════════════════════════════════════
@@ -170,18 +195,21 @@ function OrderCard({
   const [itemsOpen, setItemsOpen] = useState(false);
 
   const cfg = STATUS_CONFIG[order.status] || STATUS_CONFIG.CANCELLED;
-  const pay = PAYMENT_CONFIG[order.payment_status] || PAYMENT_CONFIG.PENDING;
+  const paymentStatus = order.paymentStatus ?? order.payment_status;
+  const pay =
+    PAYMENT_CONFIG[paymentStatus] ?? PAYMENT_CONFIG.PENDING;
   const StatusIcon = cfg.icon;
   const table = getTable(order);
 
   const canCancel =
     !hideCancel && ["CREATED", "PAID", "ACCEPTED"].includes(order.status);
   const isReady = order.status === "READY";
-  const hasDiscount = parseFloat(order.discount || 0) > 0;
+  const hasDiscount = getNumericValue(order.discount) > 0;
   const totalItems =
     order.items?.reduce((s, i) => s + (i.quantity || 1), 0) ?? 0;
 
   const isMine = order.placed_by_me;
+
 
   return (
     <div
@@ -201,7 +229,7 @@ function OrderCard({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-1">
               <span className="font-mono text-[13px] font-extrabold text-slate-900 dark:text-white tracking-wider">
-                {shortId(order.order_id)}
+                {shortId(order.publicId)}
               </span>
 
               {isMine && (
@@ -227,7 +255,7 @@ function OrderCard({
               )}
             </div>
             <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-              {formatTime(order.created_at)} · {formatAge(order.created_at)}
+              {formatTime(order.createdAt)} · {formatAge(order.createdAt)}
             </p>
           </div>
           <span
@@ -244,11 +272,11 @@ function OrderCard({
         </div>
 
         {/* Special request */}
-        {order.special_request && (
+        {order.specialRequest && (
           <div className="flex items-start gap-1.5 bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-800/30 rounded-xl px-2.5 py-1.5 mb-2.5">
             <MessageSquare className="w-3 h-3 text-amber-500 mt-0.5 flex-shrink-0" />
             <p className="text-[11px] italic text-amber-700 dark:text-amber-300 line-clamp-1">
-              {order.special_request}
+              {order.specialRequest}
             </p>
           </div>
         )}
@@ -263,15 +291,14 @@ function OrderCard({
             <span>
               {itemsOpen
                 ? "Hide items"
-                : `${totalItems} item${totalItems !== 1 ? "s" : ""} · ${
-                    order.items
-                      ?.slice(0, 2)
-                      .map((i) => i.name)
-                      .join(", ") +
-                    (order.items?.length > 2
-                      ? ` +${order.items.length - 2} more`
-                      : "")
-                  }`}
+                : `${totalItems} item${totalItems !== 1 ? "s" : ""} · ${order.items
+                  ?.slice(0, 2)
+                  .map((i) => i.name)
+                  .join(", ") +
+                (order.items?.length > 2
+                  ? ` +${order.items.length - 2} more`
+                  : "")
+                }`}
             </span>
           </div>
           <div
@@ -285,40 +312,67 @@ function OrderCard({
 
         {itemsOpen && (
           <div className="border border-slate-100 dark:border-slate-800 rounded-xl overflow-hidden mb-2.5">
-            {order.items?.map((item, idx) => (
-              <div
-                key={item.dish_id ?? idx}
-                className={`flex items-center gap-3 px-3 py-2.5 ${idx !== 0 ? "border-t border-slate-100 dark:border-slate-800" : ""}`}
-              >
-                <div className="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 flex-shrink-0">
-                  {item.image ? (
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.target.style.display = "none";
-                      }}
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <UtensilsCrossed className="w-4 h-4 text-slate-300 dark:text-slate-600" />
-                    </div>
-                  )}
+            {(order.items ?? []).map((item, idx) => {
+              const dishName = item.dishName ?? item.name ?? "Unnamed dish";
+              const imageUrl = item.imageUrl ?? item.image_url;
+              const quantity = Number(item.quantity) || 0;
+
+              const unitPrice = fmt2(
+                item.unitPrice?.$numberDecimal ??
+                item.unitPrice?.numberDecimal ??
+                item.unitPrice ??
+                item.unit_price
+              );
+
+              const totalPrice = fmt(
+                item.totalPrice?.$numberDecimal ??
+                item.totalPrice?.numberDecimal ??
+                item.totalPrice ??
+                item.total_price
+              );
+
+
+              return (
+                <div
+                  key={item.dishId ?? item.dish_id ?? idx}
+                  className={`flex items-center gap-3 px-3 py-2.5 ${idx !== 0
+                    ? "border-t border-slate-100 dark:border-slate-800"
+                    : ""
+                    }`}
+                >
+                  <div className="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 flex-shrink-0">
+                    {imageUrl ? (
+                      <img
+                        src={imageUrl}
+                        alt={dishName}
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <UtensilsCrossed className="w-4 h-4 text-slate-300 dark:text-slate-600" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[12px] font-semibold text-slate-800 dark:text-slate-200 truncate">
+                      {dishName}
+                    </p>
+
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                      ₹{unitPrice} × {quantity}
+                    </p>
+                  </div>
+
+                  <span className="text-[13px] font-bold text-slate-800 dark:text-slate-200 flex-shrink-0">
+                    ₹{totalPrice}
+                  </span>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[12px] font-semibold text-slate-800 dark:text-slate-200 truncate">
-                    {item.name}
-                  </p>
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                    ₹{fmt2(item.unit_price)} × {item.quantity}
-                  </p>
-                </div>
-                <span className="text-[13px] font-bold text-slate-800 dark:text-slate-200 flex-shrink-0">
-                  ₹{fmt(item.total)}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -331,22 +385,31 @@ function OrderCard({
                 ₹{fmt(order.subtotal)}
               </span>
             </span>
+
             <span className="text-slate-300 dark:text-slate-600">·</span>
+
             <span>
               Tax{" "}
               <span className="font-semibold text-slate-700 dark:text-slate-300">
                 ₹{fmt(order.tax)}
               </span>
             </span>
-            {hasDiscount && (
-              <>
-                <span className="text-slate-300 dark:text-slate-600">·</span>
-                <span className="text-green-600 dark:text-green-400 font-semibold">
-                  −₹{fmt(order.discount)}
-                </span>
-              </>
-            )}
+
+            {Number(
+              order.discount?.$numberDecimal ??
+              order.discount?.numberDecimal ??
+              order.discount ??
+              0
+            ) > 0 && (
+                <>
+                  <span className="text-slate-300 dark:text-slate-600">·</span>
+                  <span className="text-green-600 dark:text-green-400 font-semibold">
+                    −₹{fmt(order.discount)}
+                  </span>
+                </>
+              )}
           </div>
+
           <div className="flex items-center gap-2 flex-shrink-0 ml-2">
             <span
               style={{ color: pay.color, background: pay.bg }}
@@ -354,6 +417,7 @@ function OrderCard({
             >
               {pay.label}
             </span>
+
             <span className="text-[15px] font-black text-slate-900 dark:text-white">
               ₹{fmt(order.total)}
             </span>
@@ -365,11 +429,11 @@ function OrderCard({
           <div className="flex items-center gap-2">
             {onAccept && (
               <button
-                onClick={() => onAccept(order.order_id)}
-                disabled={acceptLoading === order.order_id}
+                onClick={() => onAccept(order.publicId)}
+                disabled={acceptLoading === order.publicId}
                 className="inline-flex items-center gap-1 px-4 py-1.5 bg-green-500 hover:bg-green-600 text-white rounded-xl text-[12px] font-bold shadow-sm shadow-green-500/20 transition-all disabled:opacity-50"
               >
-                {acceptLoading === order.order_id ? (
+                {acceptLoading === order.publicId ? (
                   <Loader2 className="w-3 h-3 animate-spin" />
                 ) : (
                   <Check className="w-3.5 h-3.5" />
@@ -378,17 +442,24 @@ function OrderCard({
               </button>
             )}
             {isReady && !onAccept && (
-              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-green-500 text-white shadow-sm shadow-green-500/30 animate-pulse">
-                <Zap className="w-3 h-3" /> Serve Now
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = `/waiter/orders/${order.publicId}`;
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-green-600 hover:bg-green-700 text-white shadow-sm transition-colors"
+              >
+                <Zap className="w-3 h-3" />
+                Serve Now
+              </button>
             )}
             {canCancel && (
               <button
-                onClick={() => onCancel(order.order_id)}
-                disabled={cancelLoading === order.order_id}
+                onClick={() => onCancel(order.publicId)}
+                disabled={cancelLoading === order.publicId}
                 className="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-semibold text-red-500 border border-red-200 dark:border-red-800/50 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-40"
               >
-                {cancelLoading === order.order_id ? (
+                {cancelLoading === order.publicId ? (
                   <>
                     <Loader2 className="w-3 h-3 animate-spin" /> Cancelling
                   </>
@@ -717,7 +788,7 @@ export default function WaiterOrders() {
                   {viewMode === "pending"
                     ? `${toAcceptOrders.length} pending`
                     : viewMode === "ready"
-                      ? `${readyOrders.length} ready`
+                      ? `${readyOrders.length} ready` 
                       : `${count} total`}
                 </p>
               </div>

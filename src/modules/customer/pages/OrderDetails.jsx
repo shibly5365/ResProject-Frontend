@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { createElement, useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -20,6 +20,15 @@ import {
   RefreshCw,
   Printer,
   Share2,
+  Smartphone,
+  ArrowRight,
+  ShieldCheck,
+  QrCode,
+  Loader2,
+  CircleCheck,
+  XCircle,
+  RotateCcw,
+  Store,
 } from "lucide-react";
 import axiosClient from "../../../api/axiosClient";
 
@@ -112,6 +121,42 @@ const PAYMENT_STATUS_CONFIG = {
   },
 };
 
+const paymentAmount = (value) => Number(value?.$numberDecimal ?? value ?? 0);
+const formatPaymentAmount = (value) => new Intl.NumberFormat("en-IN", {
+  style: "currency", currency: "INR", minimumFractionDigits: 2,
+}).format(paymentAmount(value));
+
+const PaymentMethodCard = ({ icon, title, description, accent, onClick }) => (
+  <button onClick={onClick} className="group flex w-full items-center gap-4 rounded-2xl border border-stone-200 bg-white p-4 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-stone-400 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-600 sm:p-5">
+    <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${accent}`}>{createElement(icon, { className: "h-6 w-6" })}</span>
+    <span className="min-w-0 flex-1"><span className="block font-semibold text-stone-900">{title}</span><span className="mt-1 block text-xs leading-5 text-stone-500 sm:text-sm">{description}</span></span>
+    <ArrowRight className="h-5 w-5 shrink-0 text-stone-400 transition group-hover:translate-x-1 group-hover:text-stone-800" />
+  </button>
+);
+
+const DemoQrVisual = () => {
+  const cells = Array.from({ length: 17 * 17 }, (_, i) => {
+    const row = Math.floor(i / 17);
+    const col = i % 17;
+    const finder = [[0, 0], [0, 12], [12, 0]].some(([r, c]) => row >= r && row < r + 5 && col >= c && col < c + 5);
+    if (finder) {
+      const starts = [[0, 0], [0, 12], [12, 0]];
+      const [r, c] = starts.find(([fr, fc]) => row >= fr && row < fr + 5 && col >= fc && col < fc + 5);
+      const y = row - r; const x = col - c;
+      return x === 0 || x === 4 || y === 0 || y === 4 || (x === 2 && y === 2);
+    }
+    return ((row * 7 + col * 11 + row * col) % 5) < 2;
+  });
+  return <div aria-label="Decorative, non-scannable demo QR visual" className="relative rounded-[1.7rem] border border-emerald-100 bg-white p-5 shadow-[0_20px_55px_-28px_rgba(6,78,59,0.45)]">
+    <div className="mx-auto grid w-fit grid-cols-[repeat(17,minmax(0,1fr))] gap-[2px] rounded-xl bg-white p-2">
+      {cells.map((filled, index) => <span key={index} className={`aspect-square w-[clamp(7px,2.2vw,11px)] rounded-[1px] ${filled ? "bg-stone-900" : "bg-transparent"}`} />)}
+    </div>
+    <div className="pointer-events-none absolute inset-3 rounded-[1.2rem] border-2 border-emerald-500/60" />
+    <div className="pointer-events-none absolute inset-x-4 top-1/2 h-0.5 animate-pulse bg-gradient-to-r from-transparent via-emerald-500/80 to-transparent" />
+    <span className="mt-4 block text-center text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-800">Decorative demo visual · cannot be scanned</span>
+  </div>;
+};
+
 export default function OrderDetails() {
   const { orderId } = useParams();
   const navigate = useNavigate();
@@ -119,20 +164,43 @@ export default function OrderDetails() {
   const [loading, setLoading] = useState(true);
   const [order, setOrder] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [paymentLoading, setPaymentLoading] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("UPI");
+  const [paymentScreen, setPaymentScreen] = useState("selection");
+  const [paymentResult, setPaymentResult] = useState(null);
 
   useEffect(() => {
     fetchOrder();
   }, [orderId]);
 
-  const fetchOrder = async () => {
-    setLoading(true);
+  const fetchOrder = async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const response = await axiosClient.get(`/order/customer/${orderId}/`);
-      setOrder(response.data.order);
+      setOrder(response.data.order || response.data);
     } catch (error) {
       console.error("Error fetching order:", error);
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
+    }
+  };
+
+  const startDemoPayment = async (outcome) => {
+    setPaymentLoading(true);
+    setPaymentResult(null);
+    setPaymentError("");
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const { data } = await axiosClient.post(`/payments/customer/orders/${orderId}/demo/`, { method: paymentMethod, outcome }, { headers: { "X-Idempotency-Key": crypto.randomUUID() } });
+      setPaymentResult({ outcome: data.outcome || outcome, reference: data.reference || null, method: data.method || paymentMethod });
+      await fetchOrder(true);
+      window.dispatchEvent(new Event("dineflow-orders-refresh"));
+    } catch (error) {
+      setPaymentResult({ outcome: "ERROR" });
+      setPaymentError(error.response?.data?.error || "Could not record demo payment. Please retry.");
+    } finally {
+      setPaymentLoading(false);
     }
   };
 
@@ -173,6 +241,16 @@ export default function OrderDetails() {
       return "01";
     }
   };
+  const getRestaurantName = () => {
+    try {
+      return JSON.parse(localStorage.getItem("session_details") || "{}").restaurant_name || "Your restaurant";
+    } catch {
+      return "Your restaurant";
+    }
+  };
+  const isDemoPayment = paymentResult?.outcome === "SUCCESS" || order?.payment_provider === "demo";
+
+  
 
   if (loading) {
     return (
@@ -245,7 +323,7 @@ export default function OrderDetails() {
                 Order Details
               </h1>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                #{order.order_id}
+                #{order.id}
               </p>
             </div>
           </div>
@@ -289,20 +367,40 @@ export default function OrderDetails() {
               </div>
             </div>
 
-            {/* Payment Status */}
-            <div className="mt-3 pt-3 border-t border-white/20">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <CreditCard className="w-4 h-4 text-white/80" />
-                  <span className="text-sm">Payment</span>
-                </div>
-                <span
-                  className={`px-3 py-1 rounded-full text-xs font-medium ${PAYMENT_STATUS_CONFIG[order.payment_status]?.bgColor} ${PAYMENT_STATUS_CONFIG[order.payment_status]?.color}`}
-                >
-                  {PAYMENT_STATUS_CONFIG[order.payment_status]?.icon}
-                  {PAYMENT_STATUS_CONFIG[order.payment_status]?.label}
-                </span>
+            <div className="mt-4 overflow-hidden rounded-[1.75rem] bg-[#f7f6f2] text-stone-900 shadow-[0_18px_48px_-30px_rgba(15,23,42,0.55)]">
+              <div className="flex items-center justify-between border-b border-stone-200/80 px-5 py-4 sm:px-7">
+                <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-stone-900 text-white"><ShieldCheck className="h-5 w-5" /></span><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-stone-500">Secure checkout</p><h3 className="mt-0.5 text-sm font-bold">Payment</h3></div></div>
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${order.payment_status === "PAID" ? "bg-emerald-100 text-emerald-800" : order.payment_status === "FAILED" ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}`}>{PAYMENT_STATUS_CONFIG[order.payment_status]?.icon}{PAYMENT_STATUS_CONFIG[order.payment_status]?.label || order.payment_status}</span>
               </div>
+
+              {(paymentResult?.outcome === "SUCCESS" || order.payment_status === "PAID") ? (
+                <div className="px-5 py-8 text-center sm:px-10 sm:py-10">
+                  <div className="mx-auto flex h-20 w-20 animate-[pulse_1.8s_ease-in-out_1] items-center justify-center rounded-full bg-emerald-100 text-emerald-700 ring-8 ring-emerald-50"><CircleCheck className="h-11 w-11" /></div>
+                  <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-800">{isDemoPayment ? "DEMO PAYMENT · NO REAL MONEY CHARGED" : "PAYMENT CONFIRMED"}</p>
+                  <h3 className="mt-2 text-3xl font-semibold tracking-tight text-stone-950">Payment successful</h3>
+                  <p className="mt-2 text-sm text-stone-500">Your payment to {getRestaurantName()} has been confirmed.</p>
+                  <p className="mt-5 text-4xl font-semibold tracking-tight text-stone-950">{formatPaymentAmount(order.total)}</p>
+                  <div className="mx-auto mt-6 grid max-w-md gap-3 rounded-2xl border border-stone-200 bg-white p-4 text-left text-sm sm:grid-cols-2"><div><span className="block text-xs text-stone-500">Order reference</span><strong className="mt-1 block">{order.id}</strong></div><div><span className="block text-xs text-stone-500">Payment method</span><strong className="mt-1 block">{(paymentResult?.method || order.payment_method) === "UPI" ? "UPI Demo" : (paymentResult?.method || order.payment_method) === "CARD" ? "Card Demo" : (paymentResult?.method || order.payment_method || "Payment")}</strong></div><div className="sm:col-span-2"><span className="block text-xs text-stone-500">{isDemoPayment ? "Demo reference" : "Payment reference"}</span><strong className="mt-1 block break-all font-mono text-xs">{paymentResult?.reference || order.payment_reference || "Confirmed"}</strong></div></div>
+                  <button onClick={() => navigate(`/customer/orders/${orderId}/bill`)} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-stone-950 px-5 py-3.5 text-sm font-semibold text-white shadow-lg transition hover:bg-stone-800 sm:w-auto">View your bill <ArrowRight className="h-4 w-4" /></button>
+                </div>
+              ) : order.payment_status !== "PAID" && order.status !== "CANCELLED" ? (
+                <div className="p-5 sm:p-7">
+                  <div className="flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-[#e9eee8] p-5 sm:p-6"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-stone-500">Complete your payment</p><h3 className="mt-2 text-xl font-semibold tracking-tight text-stone-950">Choose how to pay</h3><p className="mt-1 text-sm text-stone-600">A seamless finish to your dining experience.</p></div><div className="text-left sm:text-right"><p className="text-xs font-medium text-stone-500">Order {order.id}</p><p className="mt-1 text-3xl font-semibold tracking-tight text-stone-950">{formatPaymentAmount(order.total)}</p></div></div>
+
+                  {paymentLoading ? (
+                    <div role="status" className="my-8 flex flex-col items-center rounded-2xl border border-stone-200 bg-white px-5 py-10 text-center shadow-sm"><Loader2 className="h-9 w-9 animate-spin text-emerald-700" /><p className="mt-4 font-semibold text-stone-900">Processing demo payment...</p><p className="mt-1 text-sm text-stone-500">Confirming {formatPaymentAmount(order.total)} securely with DineFlow.</p></div>
+                  ) : paymentResult && ["FAILED", "CANCELLED", "ERROR"].includes(paymentResult.outcome) ? (
+                    <div className="my-6 rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm sm:p-8"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-50 text-rose-600"><XCircle className="h-8 w-8" /></span><p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-rose-700">{paymentResult.outcome === "CANCELLED" ? "Payment cancelled" : "Payment not completed"}</p><h3 className="mt-2 text-xl font-semibold text-stone-950">{paymentResult.outcome === "CANCELLED" ? "Your order is still unpaid" : "That payment didn't go through"}</h3><p className="mt-2 text-sm text-stone-500">{paymentError || (paymentResult.outcome === "CANCELLED" ? "You can return to checkout whenever you're ready." : "No money was charged. Please try again." )}</p><div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row"><button onClick={() => { setPaymentResult(null); setPaymentError(""); setPaymentScreen(paymentMethod); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-stone-950 px-5 py-3 text-sm font-semibold text-white"><RotateCcw className="h-4 w-4" /> Try again</button><button onClick={() => { setPaymentResult(null); setPaymentError(""); setPaymentScreen("selection"); }} className="rounded-xl border border-stone-300 px-5 py-3 text-sm font-semibold text-stone-700">Back to methods</button></div></div>
+                  ) : paymentScreen === "selection" ? (
+                    <div className="mt-5"><div className="grid gap-3 md:grid-cols-2"><PaymentMethodCard icon={Smartphone} title="UPI Payment" description="A familiar UPI-style payment experience, presented by DineFlow Demo." accent="bg-emerald-100 text-emerald-800" onClick={() => { setPaymentMethod("UPI"); setPaymentScreen("UPI"); }} /><PaymentMethodCard icon={CreditCard} title="Credit / Debit Card" description="Continue with a polished card-style demo checkout." accent="bg-stone-200 text-stone-800" onClick={() => { setPaymentMethod("CARD"); setPaymentScreen("CARD"); }} /></div><p className="mt-4 flex items-center justify-center gap-2 text-center text-[10px] font-semibold uppercase tracking-[0.13em] text-stone-500"><ShieldCheck className="h-4 w-4 text-emerald-700" /> Demo only · no real money will be charged</p></div>
+                  ) : paymentScreen === "UPI" ? (
+                    <div className="mt-5 overflow-hidden rounded-3xl border border-emerald-100 bg-white shadow-sm"><div className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-green-800 px-5 py-5 text-white sm:px-7"><button onClick={() => setPaymentScreen("selection")} className="mb-5 inline-flex items-center gap-2 text-xs font-semibold text-emerald-100 transition hover:text-white"><ArrowLeft className="h-4 w-4" /> Back to payment methods</button><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10"><Smartphone className="h-6 w-6" /></span><div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-200">DineFlow Demo UPI</p><h3 className="mt-1 text-lg font-semibold">A familiar UPI experience</h3></div></div></div><div className="grid gap-6 p-5 sm:p-7 md:grid-cols-[1fr_0.9fr] md:items-center"><div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-stone-500">Paying to</p><div className="mt-2 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-stone-100 text-stone-700"><Store className="h-5 w-5" /></span><div><p className="font-semibold text-stone-900">{getRestaurantName()}</p><p className="text-xs text-stone-500">Order {order.id}</p></div></div><p className="mt-7 text-xs font-semibold uppercase tracking-[0.15em] text-stone-500">Amount payable</p><p className="mt-1 text-4xl font-semibold tracking-tight text-stone-950">{formatPaymentAmount(order.total)}</p><p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800"><QrCode className="h-4 w-4" /> UPI Payment · Demo</p><p className="mt-5 text-xs leading-5 text-stone-500">This screen is a visual simulation. No UPI app opens and this decorative code cannot be scanned.</p></div><DemoQrVisual /></div><div className="border-t border-stone-100 bg-stone-50/80 p-5 sm:px-7"><button onClick={() => startDemoPayment("SUCCESS")} disabled={paymentLoading} className="w-full rounded-xl bg-emerald-800 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:bg-emerald-900 disabled:cursor-wait disabled:opacity-60">Simulate successful payment · {formatPaymentAmount(order.total)}</button><div className="mt-3 grid gap-2 sm:grid-cols-2"><button onClick={() => startDemoPayment("FAILED")} disabled={paymentLoading} className="rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50">Simulate failed payment</button><button onClick={() => startDemoPayment("CANCELLED")} disabled={paymentLoading} className="rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm font-semibold text-stone-700 transition hover:bg-stone-100 disabled:opacity-50">Cancel demo payment</button></div></div></div>
+                  ) : (
+                    <div className="mt-5 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-7"><button onClick={() => setPaymentScreen("selection")} className="inline-flex items-center gap-2 text-xs font-semibold text-stone-500 hover:text-stone-900"><ArrowLeft className="h-4 w-4" /> Back to payment methods</button><div className="mt-5 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-stone-500">DineFlow Demo</p><h3 className="mt-1 text-xl font-semibold text-stone-950">Credit / Debit Card</h3></div><CreditCard className="h-6 w-6 text-stone-500" /></div><div className="mt-5 overflow-hidden rounded-2xl bg-gradient-to-br from-stone-950 via-stone-800 to-emerald-950 p-5 text-white shadow-xl sm:p-6"><div className="flex items-start justify-between"><span className="text-xs font-semibold uppercase tracking-[0.18em] text-white/65">DineFlow Demo Card</span><CreditCard className="h-6 w-6 text-white/80" /></div><p className="mt-8 font-mono text-xl tracking-[0.17em] sm:text-2xl">•••• &nbsp;•••• &nbsp;•••• &nbsp;4242</p><div className="mt-5 flex justify-between text-xs"><span>DEMO CUSTOMER</span><span>12/30</span></div></div><p className="mt-5 text-xs font-semibold uppercase tracking-[0.13em] text-emerald-800">Fictional card preview · details are not submitted or saved</p><div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold text-stone-600">Cardholder name<input readOnly value="DineFlow Guest" className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-3 text-sm text-stone-800 outline-none" /></label><label className="text-xs font-semibold text-stone-600">Demo card number<input readOnly value="•••• •••• •••• 4242" className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-3 font-mono text-sm text-stone-800 outline-none" /></label><label className="text-xs font-semibold text-stone-600">Expiry<input readOnly value="12/30" className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-3 text-sm text-stone-800 outline-none" /></label><label className="text-xs font-semibold text-stone-600">CVV<input readOnly value="Not required" className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-3 text-sm text-stone-800 outline-none" /></label></div><div className="mt-5 flex flex-col items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:flex-row"><span>Demo payment only. No real money will be charged.</span><strong className="text-base">{formatPaymentAmount(order.total)}</strong></div><button onClick={() => startDemoPayment("SUCCESS")} disabled={paymentLoading} className="mt-4 w-full rounded-xl bg-stone-950 px-5 py-3.5 text-sm font-bold text-white shadow-lg transition hover:bg-stone-800 disabled:opacity-50">Simulate successful card payment</button><div className="mt-3 grid gap-2 sm:grid-cols-2"><button onClick={() => startDemoPayment("FAILED")} disabled={paymentLoading} className="rounded-xl border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">Simulate failed payment</button><button onClick={() => startDemoPayment("CANCELLED")} disabled={paymentLoading} className="rounded-xl border border-stone-200 px-4 py-3 text-sm font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50">Cancel demo payment</button></div></div>
+                  )}
+                  {paymentError && !paymentResult && <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-3 text-center text-sm text-rose-700">{paymentError}</p>}
+                </div>
+              ) : <div className="p-5 text-sm text-stone-600">This order cannot be paid because it has been cancelled.</div>}
             </div>
           </div>
         </div>
@@ -345,7 +443,7 @@ export default function OrderDetails() {
                 <span>Order ID</span>
               </div>
               <span className="font-medium text-gray-900 dark:text-white">
-                #{order.order_id}
+                #{order.id}
               </span>
             </div>
           </div>
@@ -366,7 +464,7 @@ export default function OrderDetails() {
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-700 overflow-hidden flex-shrink-0">
                     <img
-                      src={item.image}
+                      src={item.image_url}
                       alt={item.name}
                       className="w-full h-full object-cover"
                       onError={(e) => {
@@ -385,16 +483,16 @@ export default function OrderDetails() {
                         Qty: {item.quantity}
                       </span>
                       <span className="text-xs text-gray-300 dark:text-gray-600">
-                        •
+                        â€¢
                       </span>
                       <span className="text-xs text-gray-500 dark:text-gray-400">
-                        ₹{item.unit_price} each
+                        â‚¹{item.unit_price} each
                       </span>
                     </div>
                   </div>
                 </div>
                 <span className="font-bold text-gray-900 dark:text-white text-sm whitespace-nowrap">
-                  ₹{item.total}
+                  â‚¹{item.total_price}
                 </span>
               </div>
             ))}
@@ -411,14 +509,14 @@ export default function OrderDetails() {
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-600 dark:text-gray-400">Subtotal</span>
               <span className="text-gray-900 dark:text-white font-medium">
-                ₹{order.subtotal}
+                â‚¹{order.subtotal}
               </span>
             </div>
 
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-600 dark:text-gray-400">Tax (5%)</span>
               <span className="text-gray-900 dark:text-white font-medium">
-                ₹{order.tax}
+                â‚¹{order.tax}
               </span>
             </div>
 
@@ -431,7 +529,7 @@ export default function OrderDetails() {
                   </span>
                 </div>
                 <span className="text-green-600 dark:text-green-400 font-medium">
-                  -₹{order.discount}
+                  -â‚¹{order.discount}
                 </span>
               </div>
             )}
@@ -447,7 +545,7 @@ export default function OrderDetails() {
                   </div>
                 </div>
                 <div className="text-xl font-bold text-gray-900 dark:text-white">
-                  ₹{order.total}
+                  â‚¹{order.total}
                 </div>
               </div>
             </div>
@@ -513,3 +611,4 @@ export default function OrderDetails() {
     </div>
   );
 }
+

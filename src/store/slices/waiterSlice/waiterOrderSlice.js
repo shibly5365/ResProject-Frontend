@@ -53,6 +53,7 @@ export const fetchWaiterOrders = createAsyncThunk(
       const res = await axiosClient.get("/order/waiter/all-orders/", {
         params: buildQueryParams(filters, page),
       });
+      
 
       return {
         results: res.data.results || [],
@@ -81,7 +82,7 @@ export const fetchOrdersToAccept = createAsyncThunk(
   "waiterOrder/fetchToAccept",
   async (page = 1, thunkApi) => {
     try {
-      const res = await axiosClient.get(`/order/waiter/to-accept/?page=${page}`);
+      const res = await axiosClient.get(`/order/waiter/all-orders/?status=CREATED&page=${page}`);
       return {
         results: res.data.results || [],
         next: res.data.next || null,
@@ -103,7 +104,7 @@ export const fetchReadyOrders = createAsyncThunk(
   "waiterOrder/fetchReady",
   async (page = 1, thunkApi) => {
     try {
-      const res = await axiosClient.get(`/order/waiter/ready-order/?page=${page}`);
+      const res = await axiosClient.get(`/order/waiter/all-orders/?status=READY&page=${page}`);
       return {
         results: res.data.results || [],
         next: res.data.next || null,
@@ -349,7 +350,7 @@ const waiterOrderSlice = createSlice({
 
       /* ───────── CREATE ───────── */
       .addCase(createWaiterOrder.fulfilled, (state, action) => {
-        const newOrder = action.payload.order;
+        const newOrder = action.payload.order || action.payload;
         state.currentOrder = newOrder;
 
         if (!state.orders.find((o) => o.order_id === newOrder.order_id)) {

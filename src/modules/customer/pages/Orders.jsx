@@ -117,7 +117,7 @@ export default function Orders() {
   const [refreshing, setRefreshing] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [filterBy, setFilterBy] = useState("all");
-  
+
   const { orders = [], loading, fetched } = useAppSelector(
     (state) => state.orders
   );
@@ -126,17 +126,20 @@ export default function Orders() {
      FETCH ONCE
   ========================= */
   useEffect(() => {
-    if (!fetched) {
-      dispatch(fetchOrders());
-    }
-  }, [fetched, dispatch]);
+    dispatch(fetchOrders());
+    const refresh = () => dispatch(fetchOrders());
+    window.addEventListener("dineflow-orders-refresh", refresh);
+    return () => window.removeEventListener("dineflow-orders-refresh", refresh);
+  }, [dispatch]);
 
   /* =========================
      FILTER ORDERS
   ========================= */
-  const activeOrders = orders.filter((o) => 
+  const activeOrders = orders.filter((o) =>
     ["CREATED", "PAID", "ACCEPTED", "PREPARING", "READY"].includes(o.status)
   );
+
+  
 
   const pastOrders = orders.filter((o) =>
     ["COMPLETED", "CANCELLED"].includes(o.status)
@@ -175,19 +178,19 @@ export default function Orders() {
     if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
     if (diffDays === 1) return "Yesterday";
     if (diffDays < 7) return `${diffDays} days ago`;
-    return date.toLocaleDateString('en-IN', { 
-      day: 'numeric', 
-      month: 'short', 
-      year: 'numeric' 
+    return date.toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
     });
   };
 
   const formatTime = (dateString) => {
     const date = new Date(dateString);
-    return date.toLocaleTimeString('en-IN', { 
-      hour: '2-digit', 
+    return date.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
       minute: '2-digit',
-      hour12: true 
+      hour12: true
     });
   };
 
@@ -202,6 +205,7 @@ export default function Orders() {
   /* =========================
      RENDER
   ========================= */
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900 pb-24">
       {/* ================= HEADER ================= */}
@@ -223,7 +227,7 @@ export default function Orders() {
               </p>
             </div>
           </div>
-          
+
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowFilters(!showFilters)}
@@ -245,21 +249,19 @@ export default function Orders() {
         <div className="flex gap-2">
           <button
             onClick={() => setActiveTab("active")}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all ${
-              activeTab === "active"
-                ? "bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-lg shadow-purple-500/25"
-                : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
-            }`}
+            className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all ${activeTab === "active"
+              ? "bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-lg shadow-purple-500/25"
+              : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
+              }`}
           >
             Active ({activeOrders.length})
           </button>
           <button
             onClick={() => setActiveTab("past")}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all ${
-              activeTab === "past"
-                ? "bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-lg shadow-purple-500/25"
-                : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
-            }`}
+            className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all ${activeTab === "past"
+              ? "bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-lg shadow-purple-500/25"
+              : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
+              }`}
           >
             History ({pastOrders.length})
           </button>
@@ -270,31 +272,28 @@ export default function Orders() {
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               onClick={() => setFilterBy("all")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                filterBy === "all"
-                  ? "bg-purple-600 text-white"
-                  : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-              }`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterBy === "all"
+                ? "bg-purple-600 text-white"
+                : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
+                }`}
             >
               All
             </button>
             <button
               onClick={() => setFilterBy("completed")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                filterBy === "completed"
-                  ? "bg-green-600 text-white"
-                  : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-              }`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterBy === "completed"
+                ? "bg-green-600 text-white"
+                : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
+                }`}
             >
               Completed
             </button>
             <button
               onClick={() => setFilterBy("cancelled")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                filterBy === "cancelled"
-                  ? "bg-red-600 text-white"
-                  : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-              }`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${filterBy === "cancelled"
+                ? "bg-red-600 text-white"
+                : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
+                }`}
             >
               Cancelled
             </button>
@@ -346,14 +345,14 @@ export default function Orders() {
                   </div>
                 </div>
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">
-                  {activeTab === "active" 
-                    ? "No Active Orders" 
-                    : filterBy !== "all" 
-                      ? `No ${filterBy} orders` 
+                  {activeTab === "active"
+                    ? "No Active Orders"
+                    : filterBy !== "all"
+                      ? `No ${filterBy} orders`
                       : "No Past Orders"}
                 </h3>
                 <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 max-w-xs mx-auto">
-                  {activeTab === "active" 
+                  {activeTab === "active"
                     ? "You don't have any active orders right now"
                     : filterBy !== "all"
                       ? `You don't have any ${filterBy} orders yet`
@@ -373,11 +372,12 @@ export default function Orders() {
             {filteredOrders.length > 0 && (
               <div className="space-y-3">
                 {filteredOrders.map((order) => {
-                  const tableInfo = getTableDisplay(order.table);
-                  
+                  const tableInfo = getTableDisplay(order);
+
+
                   return (
                     <div
-                      key={order.order_id}
+                      key={order.id}
                       className="bg-white dark:bg-gray-800 rounded-xl overflow-hidden shadow-md border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow"
                     >
                       {/* Order Header */}
@@ -388,7 +388,8 @@ export default function Orders() {
                               {STATUS_CONFIG[order.status]?.icon || <Package className="w-4 h-4" />}
                             </span>
                             <div>
-                              <h3 className="font-bold text-sm">Order #{order.order_id.replace('ORD-', '').slice(0, 8)}</h3>
+                              
+                              <h3 className="font-bold text-sm">Order #{order.id.replace('ORD-', '').slice(0, 8)}</h3>
                               <p className="text-xs text-white/90 opacity-90">
                                 {STATUS_CONFIG[order.status]?.description || order.status}
                               </p>
@@ -424,7 +425,8 @@ export default function Orders() {
                             {PAYMENT_STATUS_CONFIG[order.payment_status]?.label || order.payment_status}
                           </span>
                         </div>
-                        
+                        {order.payment_status === "PAID" && <p className="mb-2 text-right text-[11px] text-gray-500">{order.payment_provider === "demo" ? `${order.payment_method === "UPI" ? "UPI Demo" : "Card Demo"} · ` : `${order.payment_method || "Payment"} · `}{order.payment_reference || "Confirmed"}{order.paid_at ? ` · ${formatTime(order.paid_at)}` : ""}</p>}
+
                         {/* Special Request - if exists */}
                         {order.special_request && (
                           <div className="mt-2 p-2 bg-purple-50 dark:bg-purple-900/10 rounded-lg border border-purple-100 dark:border-purple-800/30 flex items-start gap-2">
@@ -441,14 +443,14 @@ export default function Orders() {
                         <div className="space-y-3 mb-3">
                           {order.items.slice(0, 2).map((item, idx) => (
                             <div
-                              key={item.dish_id || idx}
+                              key={item.dishId || idx}
                               className="flex items-center justify-between"
                             >
                               <div className="flex items-center gap-3 flex-1">
                                 <div className="w-10 h-10 rounded-lg bg-gray-100 dark:bg-gray-700 overflow-hidden flex-shrink-0">
-                                  {item.image ? (
+                                  {item.imageUrl ? (
                                     <img
-                                      src={item.image}
+                                      src={item.imageUrl}
                                       alt={item.name}
                                       className="w-full h-full object-cover"
                                       onError={(e) => {
@@ -464,7 +466,7 @@ export default function Orders() {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <h4 className="font-medium text-gray-900 dark:text-white text-sm truncate">
-                                    {item.name}
+                                    {item.dishName}
                                   </h4>
                                   <div className="flex items-center gap-2 mt-1">
                                     <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -472,17 +474,31 @@ export default function Orders() {
                                     </p>
                                     <span className="text-xs text-gray-300 dark:text-gray-600">•</span>
                                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                                      ₹{parseFloat(item.unit_price).toFixed(2)} each
+                                      ₹{Number(
+                                        item.unit_price?.$numberDecimal ??
+                                        item.unit_price ??
+                                        item.unitPrice?.$numberDecimal ??
+                                        item.unitPrice ??
+                                        0
+                                      ).toFixed(2)} each
                                     </p>
                                   </div>
                                 </div>
                               </div>
                               <span className="font-bold text-gray-900 dark:text-white text-sm ml-2 whitespace-nowrap">
-                                ₹{parseFloat(item.total).toFixed(2)}
+                                ₹{Number(
+                                  item.total?.$numberDecimal ??
+                                  item.total ??
+                                  item.total_price?.$numberDecimal ??
+                                  item.total_price ??
+                                  item.totalPrice?.$numberDecimal ??
+                                  item.totalPrice ??
+                                  0
+                                ).toFixed(2)}
                               </span>
                             </div>
                           ))}
-                          
+
                           {order.items.length > 2 && (
                             <div className="text-center pt-1">
                               <span className="text-xs text-gray-500 dark:text-gray-400">
@@ -498,28 +514,51 @@ export default function Orders() {
                             <div className="flex justify-between items-center">
                               <span className="text-sm text-gray-600 dark:text-gray-400">Subtotal</span>
                               <span className="text-sm font-medium text-gray-900 dark:text-white">
-                                ₹{parseFloat(order.subtotal).toFixed(2)}
+                                ₹{Number(
+                                  order.subtotal?.$numberDecimal ??
+                                  order.subtotal ??
+                                  0
+                                ).toFixed(2)}
                               </span>
                             </div>
                             <div className="flex justify-between items-center">
                               <span className="text-sm text-gray-600 dark:text-gray-400">Tax</span>
                               <span className="text-sm font-medium text-gray-900 dark:text-white">
-                                ₹{parseFloat(order.tax).toFixed(2)}
+                                ₹{Number(
+                                  order.tax?.$numberDecimal ??
+                                  order.tax ??
+                                  0
+                                ).toFixed(2)}
                               </span>
                             </div>
-                            {parseFloat(order.discount) > 0 && (
-                              <div className="flex justify-between items-center">
-                                <span className="text-sm text-gray-600 dark:text-gray-400">Discount</span>
-                                <span className="text-sm font-medium text-green-600 dark:text-green-400">
-                                  -₹{parseFloat(order.discount).toFixed(2)}
-                                </span>
-                              </div>
-                            )}
+                            {Number(
+                              order.discount?.$numberDecimal ??
+                              order.discount ??
+                              0
+                            ) > 0 && (
+                                <div className="flex justify-between items-center">
+                                  <span className="text-sm text-gray-600 dark:text-gray-400">
+                                    Discount
+                                  </span>
+
+                                  <span className="text-sm font-medium text-green-600 dark:text-green-400">
+                                    -₹{Number(
+                                      order.discount?.$numberDecimal ??
+                                      order.discount ??
+                                      0
+                                    ).toFixed(2)}
+                                  </span>
+                                </div>
+                              )}
                             <div className="flex justify-between items-center pt-2 border-t border-gray-100 dark:border-gray-700">
                               <span className="text-base font-bold text-gray-900 dark:text-white">Total</span>
                               <div className="text-right">
                                 <p className="text-lg font-bold text-gray-900 dark:text-white">
-                                  ₹{parseFloat(order.total).toFixed(2)}
+                                  ₹{Number(
+                                    order.total?.$numberDecimal ??
+                                    order.total ??
+                                    0
+                                  ).toFixed(2)}
                                 </p>
                                 <p className="text-xs text-gray-500 dark:text-gray-400">
                                   {order.currency}
@@ -527,34 +566,49 @@ export default function Orders() {
                               </div>
                             </div>
                           </div>
-                          
+
                           {/* Action Buttons */}
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               {["CREATED", "PAID", "ACCEPTED"].includes(order.status) && (
                                 <button
-                                  onClick={() => handleCancel(order.order_id)}
+                                  onClick={() => handleCancel(order.id)}
                                   className="px-3 py-1.5 border border-red-500 text-red-500 rounded-lg text-xs font-medium hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                                 >
                                   Cancel Order
                                 </button>
                               )}
-                              
+
+
                               {order.status === "READY" && (
-                                <button className="px-3 py-1.5 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-lg text-xs font-medium shadow-md hover:shadow-lg transition-shadow">
-                                  Pick Up Now
-                                </button>
+                                <Link
+                                  to={`/customer/orders/${encodeURIComponent(
+                                    order.id
+                                  )}`}
+                                  className="px-3 py-1.5 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-lg text-xs font-medium shadow-md hover:shadow-lg transition-shadow"
+                                >
+                                  View Order & Pay
+                                </Link>
                               )}
+
                             </div>
-                            
+
                             <div className="flex items-center gap-2">
+                              {order.payment_status !== "PAID" && order.status !== "CANCELLED" && (
+                                <Link to={`/customer/orders/${encodeURIComponent(order.id)}`} className="inline-flex items-center rounded-lg border border-violet-300 px-3 py-1.5 text-xs font-semibold text-violet-700">{order.payment_status === "FAILED" ? "Retry Payment" : "Pay Now"}</Link>
+                              )}
                               <Link
-                                to={`/customer/orders/${order.order_id}`}
+                                to={`/customer/orders/${order.publicId}`}
                                 className="inline-flex items-center gap-1 px-3 py-1.5 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg text-xs font-medium shadow-md hover:shadow-lg transition-shadow"
                               >
                                 View Details
                                 <ExternalLink className="w-3 h-3" />
                               </Link>
+                              {order.payment_status === "PAID" ? (
+                                <Link to={`/customer/orders/${encodeURIComponent(order.id)}/bill`} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-700">View Bill</Link>
+                              ) : (
+                                <div className="flex flex-col items-start text-[10px] text-gray-500"><span>Bill</span><span>Available after payment</span></div>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -586,7 +640,18 @@ export default function Orders() {
                     <div className="bg-white dark:bg-gray-800 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
                       <p className="text-xs text-gray-500 dark:text-gray-400">Total Spent</p>
                       <p className="text-lg font-bold text-gray-900 dark:text-white">
-                        ₹{orders.reduce((sum, order) => sum + parseFloat(order.total), 0).toFixed(2)}
+                        ₹{orders
+                          .reduce(
+                            (sum, order) =>
+                              sum +
+                              Number(
+                                order.total?.$numberDecimal ??
+                                order.total ??
+                                0
+                              ),
+                            0
+                          )
+                          .toFixed(2)}
                       </p>
                     </div>
                   </div>
@@ -614,7 +679,7 @@ export default function Orders() {
                     </div>
                     <ChevronRight className="w-5 h-5 text-gray-400" />
                   </Link>
-                  
+
                   {activeTab === "active" && activeOrders.length > 0 && (
                     <Link
                       to="/customer/support"

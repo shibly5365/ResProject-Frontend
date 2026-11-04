@@ -10,7 +10,6 @@ export default function TableStatusGrid({ tables, loading, stats, onRefresh }) {
       navigate(`/restaurant/admin/checkout/${table.public_id}`);
     } else {
       // Optional: Open a drawer for available tables
-      console.log("Table is available");
     }
   };
 

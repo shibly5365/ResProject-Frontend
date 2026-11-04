@@ -367,6 +367,8 @@ export default function WaiterMenu() {
   const cartItems   = useSelector((state) => state.waiterCart.items);
   const cartCount   = useSelector((state) => state.waiterCart.cartCount);
   const categories = useSelector((state)=> state.waiterCategories.categories)
+
+  
   const categoriesLoading = useSelector((state)=> state.waiterCategories.loading)
   const categoriesFetched = useSelector((state)=> state.waiterCategories.fetched)
 
@@ -479,7 +481,7 @@ export default function WaiterMenu() {
     { value: "price-low",  label: "Price: Low → High" },
     { value: "price-high", label: "Price: High → Low" },
   ];
-
+  
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
 

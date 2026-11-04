@@ -1,70 +1,97 @@
 import { useEffect, useRef } from "react";
+import { io } from "socket.io-client";
 
-// Helper to derive the WebSocket base URL from the API URL
-const getWsBaseUrl = () => {
-  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:30080/api";
-  return apiUrl.replace(/^http/, "ws").replace(/\/api\/?$/, "");
+const getSocketBaseUrl = () => {
+  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5020/api";
+
+  return apiUrl.replace(/^http/, "http").replace(/\/api\/?$/, "");
 };
 
-const WS_BASE = getWsBaseUrl();
+const SOCKET_BASE = getSocketBaseUrl();
+
+// Shared Socket.IO connection
+const createAdminSocket = (token) => {
+  return io(SOCKET_BASE, {
+    auth: {
+      token,
+    },
+    transports: ["websocket"],
+    reconnection: true,
+    reconnectionAttempts: 5,
+    reconnectionDelay: 1000,
+  });
+};
 
 // ==========================================
-// 1. Admin Orders WebSocket Hook
+// Admin Orders Socket
 // ==========================================
+
 export const useAdminOrderSocket = ({ token, onMessage }) => {
   const socketRef = useRef(null);
 
   useEffect(() => {
     if (!token) return;
 
-    const socket = new WebSocket(`${WS_BASE}/ws/restaurant-admin/orders/?token=${token}`);
+    const socket = createAdminSocket(token);
     socketRef.current = socket;
 
-    socket.onopen = () => console.log("✅ Admin Orders WebSocket Connected");
-    
-    socket.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (onMessage) onMessage(data);
-      } catch (err) {
-        console.error("❌ Failed parsing admin orders message", err);
-      }
+    socket.on("connect", () => {
+      console.log("✅ Admin Orders Socket Connected:", socket.id);
+    });
+
+    // Backend must emit this event
+    socket.on("admin:orders:update", (data) => {
+      onMessage?.(data);
+    });
+
+    socket.on("connect_error", (error) => {
+      console.error("❌ Admin Orders Socket Error:", error.message);
+    });
+
+    socket.on("disconnect", (reason) => {
+      console.log("🔌 Admin Orders Socket Disconnected:", reason);
+    });
+
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
     };
-
-    socket.onerror = (err) => console.error("❌ Admin Orders WS error", err);
-    socket.onclose = () => console.log("🔌 Admin Orders WS closed");
-
-    return () => socket.close();
   }, [token, onMessage]);
 };
 
+// ==========================================
+// Admin Tables Socket
+// ==========================================
 
-// ==========================================
-// 2. Admin Tables WebSocket Hook
-// ==========================================
 export const useAdminTableSocket = ({ token, onMessage }) => {
   const socketRef = useRef(null);
 
   useEffect(() => {
     if (!token) return;
 
-    const socket = new WebSocket(`${WS_BASE}/ws/restaurant-admin/tables/?token=${token}`);
+    const socket = createAdminSocket(token);
     socketRef.current = socket;
 
-    socket.onopen = () => console.log("✅ Admin Tables WebSocket Connected");
-    
-    socket.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (onMessage) onMessage(data);
-      } catch (err) {
-        console.error("❌ Failed parsing admin tables message", err);
-      }
+    socket.on("connect", () => {
+      console.log("✅ Admin Tables Socket Connected:", socket.id);
+    });
+
+    // Backend must emit this event
+    socket.on("admin:tables:update", (data) => {
+      onMessage?.(data);
+    });
+
+    socket.on("connect_error", (error) => {
+      console.error("❌ Admin Tables Socket Error:", error.message);
+    });
+
+    socket.on("disconnect", (reason) => {
+      console.log("🔌 Admin Tables Socket Disconnected:", reason);
+    });
+
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
     };
-
-    socket.onerror = (err) => console.error("❌ Admin Tables WS error", err);
-    socket.onclose = () => console.log("🔌 Admin Tables WS closed");
-
-    return () => socket.close();
   }, [token, onMessage]);
 };

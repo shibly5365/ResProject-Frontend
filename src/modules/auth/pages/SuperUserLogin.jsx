@@ -35,7 +35,7 @@ export default function SuperUserLogin() {
     try {
       const result = await dispatch(
         loginSuperAdmin({
-          user_name: values.email,
+          email: values.email,
           password: values.password,
         }),
       ).unwrap();

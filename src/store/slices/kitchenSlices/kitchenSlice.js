@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import axiosClient from "../../../api/axiosClient";
 
-const KITCHEN_API = "/kitchen/kitchen-staff/tickets";
+const KITCHEN_API = "/kitchen/tickets";
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
 /* ═══════════════════════════════════════
@@ -54,7 +54,7 @@ export const updateKitchenTicketStatus = createAsyncThunk(
   "kitchen/updateTicketStatus",
   async ({ public_id, status }, { rejectWithValue }) => {
     try {
-      const res = await axiosClient.post(
+      const res = await axiosClient.put(
         `${KITCHEN_API}/${public_id}/status/`,
         { status },
       );
@@ -71,7 +71,7 @@ export const cancelKitchenTicket = createAsyncThunk(
   "kitchen/cancelTicket",
   async (public_id, { rejectWithValue }) => {
     try {
-      const res = await axiosClient.post(
+      const res = await axiosClient.put(
         `${KITCHEN_API}/${public_id}/status/`,
         { status: "CANCELLED" },
       );
@@ -88,8 +88,8 @@ export const updateKitchenItemStatus = createAsyncThunk(
   "kitchen/updateItemStatus",
   async ({ item_id, status }, { rejectWithValue }) => {
     try {
-      const res = await axiosClient.post(
-        `/kitchen/kitchen-staff/items/${item_id}/status/`,
+      const res = await axiosClient.put(
+        `/kitchen/items/${item_id}/status/`,
         { status },
       );
       return res.data;

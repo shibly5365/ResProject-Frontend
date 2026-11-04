@@ -21,9 +21,11 @@ build/
 coverage/
 
 # Environment Variables
+.env.example
 .env.development
 .env.production
 *.local
+.env.example
 
 # Caches
 .eslintcache

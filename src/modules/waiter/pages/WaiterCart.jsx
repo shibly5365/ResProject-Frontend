@@ -161,7 +161,7 @@ export default function WaiterCart() {
 
   // Calculate tax and total
   const parsedSubtotal = parseFloat(subtotal || 0);
-  const tax = parsedSubtotal * 0.18;
+  const tax = parsedSubtotal * 0.05;
   const total = parsedSubtotal + tax;
   const totalItems = cartItems?.reduce((sum, i) => sum + i.quantity, 0) || 0;
 
@@ -253,13 +253,8 @@ export default function WaiterCart() {
         }),
       ).unwrap();
 
-      console.log("ORDER SUCCESS", response);
-
       localStorage.removeItem("table_id");
-      console.log(
-        "localStorage after remove:",
-        localStorage.getItem("table_id"),
-      );
+
     } catch (error) {
       console.error("Order failed:", error);
     }
@@ -460,7 +455,7 @@ export default function WaiterCart() {
                   {/* Tax */}
                   <div className="flex justify-between items-center text-sm">
                     <span className="text-gray-600 dark:text-gray-400">
-                      Tax (18%)
+                      Tax (5%)
                     </span>
                     <span className="text-gray-900 dark:text-white font-medium">
                       ₹{tax.toFixed(2)}

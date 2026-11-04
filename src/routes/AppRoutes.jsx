@@ -38,6 +38,7 @@ const Orders = lazy(() => import("../modules/customer/pages/Orders"));
 const Profile = lazy(() => import("../modules/customer/pages/Profile"));
 const DishDetails = lazy(() => import("../modules/customer/pages/DishDetail"));
 const OrderDetails = lazy(() => import("../modules/customer/pages/OrderDetails"));
+const OrderBill = lazy(() => import("../modules/customer/pages/OrderBill"));
 
 /* =========================================================
    WAITER MODULE
@@ -155,6 +156,7 @@ export default function AppRoutes() {
               path="/customer/orders/:orderId"
               element={<OrderDetails />}
             />
+            <Route path="/customer/orders/:orderId/bill" element={<OrderBill />} />
 
           </Route>
 

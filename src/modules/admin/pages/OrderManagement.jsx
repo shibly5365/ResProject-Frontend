@@ -41,6 +41,7 @@ import {
   History,
   ArrowRight,
 } from "lucide-react";
+import { formatMoney } from "../../../utils/formatMoney";
 
 /* ================================================================
    STATUS CONFIG
@@ -151,7 +152,7 @@ const timeAgo = (iso) => {
 const buildTimeline = (order) => {
   // Map status → timestamp field name (adjust to your backend's actual field names)
   const entries = [
-    { status: "CREATED", label: "Order Placed", ts: order.created_at },
+    { status: "CREATED", label: "Order Placed", ts: order.createdAt },
     { status: "ACCEPTED", label: "Accepted", ts: order.accepted_at },
     { status: "PREPARING", label: "Cooking Started", ts: order.preparing_at },
     { status: "READY", label: "Ready for Pickup", ts: order.ready_at },
@@ -170,10 +171,9 @@ const FilterPill = ({ label, active, onClick }) => (
   <button
     onClick={onClick}
     className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all whitespace-nowrap
-      ${
-        active
-          ? "bg-violet-600 text-white border-violet-600 shadow-sm shadow-violet-500/30"
-          : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-violet-300 dark:hover:border-violet-700 bg-white dark:bg-slate-900"
+      ${active
+        ? "bg-violet-600 text-white border-violet-600 shadow-sm shadow-violet-500/30"
+        : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-violet-300 dark:hover:border-violet-700 bg-white dark:bg-slate-900"
       }`}
   >
     {label}
@@ -306,14 +306,13 @@ const OrderTimeline = ({ order }) => {
               <div className="flex flex-col items-center flex-shrink-0 mt-0.5">
                 <div
                   className={`w-2 h-2 rounded-full flex-shrink-0 transition-all
-                    ${
-                      isCurrent && isCancelled
-                        ? "bg-rose-500"
-                        : isCurrent
-                          ? "bg-violet-600 ring-2 ring-violet-300 dark:ring-violet-800"
-                          : entry.ts
-                            ? "bg-slate-300 dark:bg-slate-600"
-                            : "bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    ${isCurrent && isCancelled
+                      ? "bg-rose-500"
+                      : isCurrent
+                        ? "bg-violet-600 ring-2 ring-violet-300 dark:ring-violet-800"
+                        : entry.ts
+                          ? "bg-slate-300 dark:bg-slate-600"
+                          : "bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                     }`}
                 />
                 {!isLast && (
@@ -326,14 +325,13 @@ const OrderTimeline = ({ order }) => {
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span
                     className={`text-[10px] font-black uppercase tracking-wide
-                      ${
-                        isCurrent && isCancelled
-                          ? "text-rose-500"
-                          : isCurrent
-                            ? "text-violet-600 dark:text-violet-400"
-                            : entry.ts
-                              ? "text-slate-600 dark:text-slate-400"
-                              : "text-slate-300 dark:text-slate-700"
+                      ${isCurrent && isCancelled
+                        ? "text-rose-500"
+                        : isCurrent
+                          ? "text-violet-600 dark:text-violet-400"
+                          : entry.ts
+                            ? "text-slate-600 dark:text-slate-400"
+                            : "text-slate-300 dark:text-slate-700"
                       }`}
                   >
                     {entry.label}
@@ -366,10 +364,18 @@ const StatsStrip = ({ orders }) => {
     acc[o.status] = (acc[o.status] || 0) + 1;
     return acc;
   }, {});
-  const paid = orders.filter((o) => o.payment_status === "PAID").length;
+  const paid = orders.filter((o) => o.paymentStatus === "PAID").length;
   const revenue = orders
-    .filter((o) => o.payment_status === "PAID")
-    .reduce((s, o) => s + parseFloat(o.total || 0), 0);
+    .filter((o) => o.paymentStatus === "PAID")
+    .reduce((sum, order) => {
+      const total =
+        typeof order.total === "object" && order.total !== null
+          ? order.total.$numberDecimal ?? 0
+          : order.total ?? 0;
+
+      return sum + (Number(total) || 0);
+    }, 0);
+
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
@@ -413,18 +419,18 @@ const OrderCard = React.forwardRef(({ order, mutating }, ref) => {
 
   const pipelineStep = PIPELINE.indexOf(order.status);
   const isArchived = ["COMPLETED", "CANCELLED"].includes(order.status);
-  const isPaid = order.payment_status === "PAID";
+  const isPaid = order.paymentStatus === "PAID";
 
   // Elapsed time since order was placed
-  const elapsed = order.created_at ? timeAgo(order.created_at) : "";
+  const elapsed = order.createdAt ? timeAgo(order.createdAt) : "";
 
   const doStatus = (v) =>
     dispatch(
-      updateAdminOrderStatus({ publicId: order.order_id, statusValue: v }),
+      updateAdminOrderStatus({ publicId: order.publicId, statusValue: v }),
     );
   const doPayment = (v) =>
     dispatch(
-      updateAdminPaymentStatus({ publicId: order.order_id, paymentStatus: v }),
+      updateAdminPaymentStatus({ publicId: order.publicId, paymentStatus: v }),
     );
 
   return (
@@ -441,15 +447,15 @@ const OrderCard = React.forwardRef(({ order, mutating }, ref) => {
       <div className="px-5 pt-5 pb-4 flex items-start justify-between gap-3 border-b border-slate-50 dark:border-slate-800 flex-shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center font-black text-white text-base shadow-lg flex-shrink-0">
-            {order.table?.table_number ?? "?"}
+            {order.tableNumber ?? "?"}
           </div>
           <div>
             <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">
-              {order.order_id}
+              {order.publicId}
             </p>
             <div className="flex items-center gap-1 text-xs text-slate-500 font-bold">
               <MapPin size={10} className="text-slate-400" />
-              {order.table?.zone_name ?? "—"}
+              {order.zoneName ?? "—"}
             </div>
           </div>
         </div>
@@ -476,7 +482,7 @@ const OrderCard = React.forwardRef(({ order, mutating }, ref) => {
       </div>
 
       {/* ── Created At timestamp (Locked) ── */}
-      {order.created_at && (
+      {order.createdAt && (
         <div className="px-5 py-2.5 bg-slate-50/60 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between flex-shrink-0 w-full">
           {/* Left side: Icon and Date */}
           <div className="flex items-center gap-1.5">
@@ -484,7 +490,7 @@ const OrderCard = React.forwardRef(({ order, mutating }, ref) => {
             <span className="text-[10px] text-slate-500 dark:text-slate-500 font-semibold">
               Placed:{" "}
               <span className="font-black text-slate-600 dark:text-slate-400">
-                {formatDateTime(order.created_at)}
+                {formatDateTime(order.createdAt)}
               </span>
             </span>
           </div>
@@ -493,7 +499,7 @@ const OrderCard = React.forwardRef(({ order, mutating }, ref) => {
           <span className="text-[10px] text-slate-500 dark:text-slate-500 font-semibold">
             Order by:{" "}
             <span className="font-black text-slate-600 dark:text-slate-400">
-              {order.user_id}
+              {order.userId}
             </span>
           </span>
         </div>
@@ -548,22 +554,22 @@ const OrderCard = React.forwardRef(({ order, mutating }, ref) => {
                   {item.quantity}
                 </span>
                 <span className="text-sm font-bold text-slate-700 dark:text-slate-300 group-hover/item:text-slate-900 dark:group-hover/item:text-white transition-colors truncate">
-                  {item.name}
+                  {item.dishName}
                 </span>
               </div>
               <span className="text-xs font-mono text-slate-400 flex-shrink-0">
-                {item.total}
+                {formatMoney(item.totalPrice)}
               </span>
             </div>
           ))}
-          {order.special_request && (
+          {order.specialRequest && (
             <div className="flex gap-2.5 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-2xl border border-amber-100 dark:border-amber-900/30 mt-1">
               <AlertCircle
                 size={14}
                 className="shrink-0 text-amber-600 mt-0.5"
               />
               <p className="text-xs font-medium text-amber-800 dark:text-amber-300 italic leading-relaxed">
-                "{order.special_request}"
+                "{order.specialRequest}"
               </p>
             </div>
           )}
@@ -580,10 +586,9 @@ const OrderCard = React.forwardRef(({ order, mutating }, ref) => {
             disabled={busy}
             onClick={() => doPayment(isPaid ? "PENDING" : "PAID")}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-[10px] font-black uppercase transition-all
-              ${
-                isPaid
-                  ? "bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-200/50 dark:shadow-emerald-900/30"
-                  : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 hover:border-emerald-300"
+              ${isPaid
+                ? "bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-200/50 dark:shadow-emerald-900/30"
+                : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 hover:border-emerald-300"
               }`}
           >
             <CreditCard size={12} />
@@ -594,19 +599,19 @@ const OrderCard = React.forwardRef(({ order, mutating }, ref) => {
               Total
             </p>
             <p className="text-xl font-black text-slate-900 dark:text-white leading-none">
-              {order.currency} {order.total}
+              {order.currency} {formatMoney(order.total)}
             </p>
           </div>
         </div>
 
         {/* Updated At — shown if available */}
-        {order.updated_at && order.updated_at !== order.created_at && (
+        {order.updatedAt && order.updatedAt !== order.createdAt && (
           <div className="flex items-center gap-1.5 text-[9px] text-slate-400">
             <Clock size={9} />
             <span>
               Updated:{" "}
               <span className="font-bold">
-                {formatDateTime(order.updated_at)}
+                {formatDateTime(order.updatedAt)}
               </span>
             </span>
           </div>
@@ -845,10 +850,9 @@ const OrderManagement = () => {
           <button
             onClick={() => setShowFilters((v) => !v)}
             className={`relative p-3 rounded-2xl border transition-all
-              ${
-                showFilters || activeFilterCount > 0
-                  ? "bg-violet-50 dark:bg-violet-500/10 border-violet-300 dark:border-violet-700 text-violet-600"
-                  : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900"
+              ${showFilters || activeFilterCount > 0
+                ? "bg-violet-50 dark:bg-violet-500/10 border-violet-300 dark:border-violet-700 text-violet-600"
+                : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900"
               }`}
           >
             <SlidersHorizontal size={20} />
@@ -996,9 +1000,9 @@ const OrderManagement = () => {
           ) : (
             orders.map((order, index) => (
               <OrderCard
-                key={order.order_id}
+                key={order.publicId}
                 order={order}
-                mutating={mutating[order.order_id]}
+                mutating={mutating[order.publicId]}
                 ref={index === orders.length - 1 ? lastOrderRef : null}
               />
             ))

@@ -10,8 +10,8 @@ export const fetchRestaurantDetails = createAsyncThunk(
   "restaurantDetails/fetch",
   async (_, { rejectWithValue }) => {
     try {
-      const res = await axiosClient.get("/auth/restaurant-admin/restaurant/");
-      return res.data;
+      const res = await axiosClient.get("/auth/restaurant-admin/restaurant/");      
+      return res.data.restaurant;
     } catch (err) {
       return rejectWithValue({
         message:

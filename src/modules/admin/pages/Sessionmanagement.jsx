@@ -341,6 +341,7 @@ const SessionRow = React.forwardRef(({ session, isClosing, onClose }, ref) => {
   const startedFmt = fmtDateTime(session.started_at);
   const closedFmt = fmtDateTime(session.closed_at);
 
+  
   return (
     <tr
       ref={ref}

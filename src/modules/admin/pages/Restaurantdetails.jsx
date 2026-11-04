@@ -91,8 +91,10 @@ const DetailRow = ({
   value,
   mono = false,
   badge = null,
+  
 }) => (
   <div className="flex items-start gap-3 py-3 border-b border-slate-100 dark:border-slate-800 last:border-0">
+    
     <div className="mt-0.5 w-7 h-7 rounded-xl bg-violet-50 dark:bg-violet-500/10 flex items-center justify-center flex-shrink-0">
       <Icon size={13} className="text-violet-500" />
     </div>
@@ -161,6 +163,7 @@ const fieldCls = (err) =>
    EDIT ADMIN PROFILE MODAL (Requires Current Password) 
 ────────────────────────────────────────────────────────── */
 function EditAdminModal({ admin, onClose }) {
+  
   const dispatch = useDispatch();
   const [firstName, setFirstName] = useState(admin?.first_name || "");
   const [lastName, setLastName] = useState(admin?.last_name || "");
@@ -831,11 +834,11 @@ const VALIDATORS = {
       : isNaN(parseFloat(v)) || parseFloat(v) < -180 || parseFloat(v) > 180
         ? "Enter a valid longitude (-180 to 180)"
         : null,
-  opening_time: (v) => (!v ? "Opening time is required" : null),
-  closing_time: (v, form) =>
+  openingTime: (v) => (!v ? "Opening time is required" : null),
+  closingTime: (v, form) =>
     !v
       ? "Closing time is required"
-      : v <= form.opening_time
+      : v <= form.openingTime
         ? "Closing time must be after opening time"
         : null,
   gst_number: (v) =>
@@ -877,9 +880,9 @@ function EditDrawer({ restaurant, onClose, onSave, saving }) {
     longitude: restaurant.longitude ?? "",
     phone: restaurant.phone ?? "",
     email: restaurant.email ?? "",
-    is_open: restaurant.is_open ?? false,
-    opening_time: restaurant.opening_time?.slice(0, 5) ?? "",
-    closing_time: restaurant.closing_time?.slice(0, 5) ?? "",
+    isOpen: restaurant.isOpen ?? false,
+    openingTime: restaurant.openingTime?.slice(0, 5) ?? "",
+    closingTime: restaurant.closingTime?.slice(0, 5) ?? "",
     gst_number: restaurant.gst_number ?? "",
     fssai_license: restaurant.fssai_license ?? "",
   });
@@ -915,10 +918,11 @@ function EditDrawer({ restaurant, onClose, onSave, saving }) {
     setTouched(allTouched);
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;
+    
 
     const payload = { ...form };
-    if (payload.opening_time?.length === 5) payload.opening_time += ":00";
-    if (payload.closing_time?.length === 5) payload.closing_time += ":00";
+    if (payload.openingTime?.length === 5) payload.openingTime += ":00";
+    if (payload.closingTime?.length === 5) payload.closingTime += ":00";
     onSave(payload);
   };
 
@@ -1115,20 +1119,20 @@ function EditDrawer({ restaurant, onClose, onSave, saving }) {
                   Customers will see this as{" "}
                   <span
                     className={
-                      form.is_open
+                      form.isOpen
                         ? "text-emerald-500 font-bold"
                         : "text-slate-400 font-bold"
                     }
                   >
-                    {form.is_open ? "Open" : "Closed"}
+                    {form.isOpen ? "Open" : "Closed"}
                   </span>
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setForm((f) => ({ ...f, is_open: !f.is_open }))}
+                onClick={() => setForm((f) => ({ ...f, isOpen: !f.isOpen }))}
               >
-                {form.is_open ? (
+                {form.isOpen ? (
                   <ToggleRight size={34} className="text-violet-600" />
                 ) : (
                   <ToggleLeft size={34} className="text-slate-400" />
@@ -1141,26 +1145,26 @@ function EditDrawer({ restaurant, onClose, onSave, saving }) {
                 <input
                   type="time"
                   className={fieldCls(
-                    errors.opening_time && touched.opening_time,
+                    errors.openingTime && touched.openingTime,
                   )}
-                  value={form.opening_time}
-                  onChange={set("opening_time")}
-                  onBlur={blur("opening_time")}
+                  value={form.openingTime}
+                  onChange={set("openingTime")}
+                  onBlur={blur("openingTime")}
                 />
-                <ErrMsg msg={touched.opening_time && errors.opening_time} />
+                <ErrMsg msg={touched.openingTime && errors.openingTime} />
               </div>
               <div>
                 <FieldLabel>Closing Time *</FieldLabel>
                 <input
                   type="time"
                   className={fieldCls(
-                    errors.closing_time && touched.closing_time,
+                    errors.closingTime && touched.closingTime,
                   )}
-                  value={form.closing_time}
-                  onChange={set("closing_time")}
-                  onBlur={blur("closing_time")}
+                  value={form.closingTime}
+                  onChange={set("closingTime")}
+                  onBlur={blur("closingTime")}
                 />
-                <ErrMsg msg={touched.closing_time && errors.closing_time} />
+                <ErrMsg msg={touched.closingTime && errors.closingTime} />
               </div>
             </div>
           </div>
@@ -1420,23 +1424,23 @@ export default function RestaurantDetailsPage() {
         {[
           {
             label: "Status",
-            value: r.is_open ? "Open" : "Closed",
-            color: r.is_open
+            value: r.isOpen ? "Open" : "Closed",
+            color: r.isOpen
               ? "text-emerald-600 dark:text-emerald-400"
               : "text-rose-500 dark:text-rose-400",
-            bg: r.is_open
+            bg: r.isOpen
               ? "bg-emerald-50 dark:bg-emerald-900/20"
               : "bg-rose-50 dark:bg-rose-900/20",
           },
           {
             label: "Opening",
-            value: fmt12(r.opening_time),
+            value: fmt12(r.openingTime),
             color: "text-violet-600 dark:text-violet-400",
             bg: "bg-violet-50 dark:bg-violet-900/20",
           },
           {
             label: "Closing",
-            value: fmt12(r.closing_time),
+            value: fmt12(r.closingTime),
             color: "text-slate-800 dark:text-white",
             bg: "bg-white dark:bg-slate-900",
           },
@@ -1468,7 +1472,7 @@ export default function RestaurantDetailsPage() {
           <DetailRow icon={Building2} label="Restaurant Name" value={r.name} />
           <DetailRow icon={Phone} label="Phone" value={r.phone} />
           <DetailRow icon={Mail} label="Email" value={r.email} />
-          <DetailRow icon={Hash} label="Public ID" value={r.public_id} mono />
+          <DetailRow icon={Hash} label="Public ID" value={r.publicId} mono />
           <DetailRow icon={FileText} label="Slug" value={r.slug} mono />
         </SectionCard>
 
@@ -1502,12 +1506,12 @@ export default function RestaurantDetailsPage() {
               <DetailRow
                 icon={Phone}
                 label="Mobile Number"
-                value={admin.mobile_number}
+                value={admin.mobileNumber}
               />
               <DetailRow
                 icon={Hash}
                 label="Account ID"
-                value={admin.public_id}
+                value={admin.publicId}
                 mono
               />
               <div className="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -1530,27 +1534,27 @@ export default function RestaurantDetailsPage() {
             badge={
               <span
                 className={`inline-flex items-center gap-1.5 text-xs font-black uppercase px-2.5 py-1 rounded-xl border mt-0.5 ${
-                  r.is_open
+                  r.isOpen
                     ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20"
                     : "bg-rose-50 dark:bg-rose-500/10 text-rose-500 dark:text-rose-400 border-rose-200 dark:border-rose-500/20"
                 }`}
               >
                 <span
-                  className={`w-1.5 h-1.5 rounded-full ${r.is_open ? "bg-emerald-500" : "bg-rose-500"}`}
+                  className={`w-1.5 h-1.5 rounded-full ${r.isOpen ? "bg-emerald-500" : "bg-rose-500"}`}
                 />
-                {r.is_open ? "Open for business" : "Currently closed"}
+                {r.isOpen ? "Open for business" : "Currently closed"}
               </span>
             }
           />
           <DetailRow
             icon={Clock}
             label="Opening Time"
-            value={fmt12(r.opening_time)}
+            value={fmt12(r.openingTime)}
           />
           <DetailRow
             icon={Clock}
             label="Closing Time"
-            value={fmt12(r.closing_time)}
+            value={fmt12(r.closingTime)}
           />
         </SectionCard>
 

@@ -131,7 +131,16 @@ export default function UserOtpVerification() {
       setLoading(true);
 
       const result = await window.confirmationResult.confirm(otpString);
-      const idToken = await result.user.getIdToken();
+      const firebaseUser = result.user;
+
+// Force Firebase to obtain a fresh ID token.
+const idToken = await firebaseUser.getIdToken(true);
+
+if (!idToken) {
+  throw new Error("Unable to obtain Firebase ID token");
+}
+
+
 
       let action;
 

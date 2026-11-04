@@ -5,6 +5,8 @@ import { logoutUser } from "../../../store/slices/authSlices/authSlice";
 import { useAppDispatch } from "../../../store/hooks";
 import useTheme from "../../../hooks/useTheme";
 import { LogOut, Sun, Moon, Crown, Store, Users, UserCheck } from "lucide-react";
+import { confirmLogout } from "../../../utils/confirmLogout";
+import toast from "react-hot-toast";
 
 /* ─────────────────────────────────────────────
    NAV CONFIG
@@ -67,18 +69,22 @@ export default function SuperAdminSidebar({ isExpanded }) {
     setTheme(isDark ? "light" : "dark");
   };
 
-  const handleLogout = async () => {
-    if (!window.confirm("Do you want to logout?")) return;
-    try {
-      const resultAction = await dispatch(logoutUser());
-      if (logoutUser.fulfilled.match(resultAction)) {
-        navigate("/", { replace: true });
-      } else {
-        alert("Logout failed. Please try again.");
+  const handleLogout = () => {
+    confirmLogout(async () => {
+      try {
+        const resultAction = await dispatch(logoutUser());
+
+        if (logoutUser.fulfilled.match(resultAction)) {
+          navigate("/", { replace: true });
+        } else {
+          toast.error("Logout failed. Please try again.");
+          console.error("Logout failed:", resultAction.payload);
+        }
+      } catch (err) {
+        console.error("Unexpected error:", err);
+        toast.error("Something went wrong. Please try again.");
       }
-    } catch (err) {
-      console.error("Unexpected error:", err);
-    }
+    });
   };
 
   return (
@@ -157,18 +163,16 @@ export default function SuperAdminSidebar({ isExpanded }) {
                     to={link.path}
                     className={`flex items-center h-9 rounded-lg transition-all duration-200
                       overflow-hidden group
-                      ${
-                        isActive
-                          ? "bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400 shadow-sm"
-                          : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-orange-500"
+                      ${isActive
+                        ? "bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400 shadow-sm"
+                        : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-orange-500"
                       }`}
                   >
                     <div
                       className={`w-9 h-9 flex items-center justify-center flex-shrink-0 transition-colors
-                        ${
-                          isActive
-                            ? "text-orange-500 dark:text-orange-400"
-                            : "group-hover:text-orange-500"
+                        ${isActive
+                          ? "text-orange-500 dark:text-orange-400"
+                          : "group-hover:text-orange-500"
                         }`}
                     >
                       {link.icon}

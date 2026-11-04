@@ -2,19 +2,35 @@ import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import axiosClient from "../../../api/axiosClient";
 
 // Fetch categories
+
 export const fetchWaiterCategories = createAsyncThunk(
   "customer/categories",
   async (_, thunkApi) => {
     try {
-      const res = await axiosClient.get("/menu/waiter/categories/");
-      return res.data.results;
+      const res = await axiosClient.get("/menu/waiter/categories");
+      const categories = Array.isArray(res.data)
+        ? res.data
+        : res.data?.results ??
+          res.data?.categories ??
+          [];
+
+
+      return categories;
     } catch (err) {
+      console.error(
+        "Fetch waiter categories failed:",
+        err.response?.data || err.message
+      );
+
       return thunkApi.rejectWithValue(
-        err.response?.data || { message: "Failed to fetch categories" },
+        err.response?.data || {
+          message: "Failed to fetch categories",
+        }
       );
     }
-  },
+  }
 );
+
 
 const categoriesSlice = createSlice({
   name: "categories",

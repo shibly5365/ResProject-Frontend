@@ -9,12 +9,15 @@ export default function PopularCategories() {
     categories,
     loading: catLoading,
   } = useAppSelector((s) => s.categories);
+console.log("carter",categories);
 
   const handleCategoryClick = (categoryId) => {
     navigate(`/customer/menu?category=${categoryId}`);
   };
 
   const skeletonArray = Array.from({ length: 4 });
+  console.log("faa",skeletonArray);
+  
 
   return (
     <div className="mb-3">

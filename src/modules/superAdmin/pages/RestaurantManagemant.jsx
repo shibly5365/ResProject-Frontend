@@ -1832,19 +1832,48 @@ export default function RestaurantManagement() {
     }
   }, [successMsg, errorMsg, drawerOpen, dispatch]);
 
-  const handleSave = async (form) => {
-    setSaving(true);
-    setDrawerError(null);
+
+const handleSave = async (form) => {
+  setSaving(true);
+  setDrawerError(null);
+
+  try {
     if (editing) {
-      const { admin, ...rest } = form;
+      const { admin, ...restaurantData } = form;
+
       await dispatch(
-        updateSuperAdminRestaurant({ publicId: editing.public_id, data: rest }),
-      );
+        updateSuperAdminRestaurant({
+          publicId: editing.public_id,
+          data: restaurantData,
+        }),
+      ).unwrap();
     } else {
-      await dispatch(createSuperAdminRestaurant(form));
+      const { admin, ...restaurantData } = form;
+
+      await dispatch(
+        createSuperAdminRestaurant({
+          restaurant: restaurantData,
+          admin: {
+            email: admin.email,
+            mobileNumber: admin.mobile_number,
+            firstName: admin.first_name,
+            password: admin.password,
+          },
+        }),
+      ).unwrap();
     }
+  } catch (error) {
+    const details = error?.message ?? error?.error ?? error;
+    setDrawerError(
+      typeof details === "string"
+        ? details
+        : JSON.stringify(details),
+    );
+  } finally {
     setSaving(false);
-  };
+  }
+};
+
 
   const handleDelete = async () => {
     if (!deleting) return;
@@ -1876,6 +1905,8 @@ export default function RestaurantManagement() {
   const totalInactive = restaurants.filter((r) => !r.is_active).length;
   const totalOpen = restaurants.filter((r) => r.is_open).length;
 
+
+  
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 dark:bg-[#07101f] transition-colors duration-300">
       {toast && (
@@ -2119,7 +2150,7 @@ export default function RestaurantManagement() {
                 <tbody>
                   {restaurants.map((r, i) => (
                     <tr
-                      key={r.public_id}
+                      key={r.publicId}
                       ref={i === restaurants.length - 1 ? lastRef : null}
                       className={`group transition-colors ${i < restaurants.length - 1 ? "border-b border-slate-100 dark:border-[#1e1a2e]" : ""} hover:bg-orange-50/40 dark:hover:bg-orange-500/5`}
                     >
@@ -2133,7 +2164,7 @@ export default function RestaurantManagement() {
                               {r.name}
                             </p>
                             <p className="text-[9px] text-slate-400 dark:text-slate-500 font-mono">
-                              {r.public_id}
+                              {r.publicId}
                             </p>
                           </div>
                         </div>

@@ -9,10 +9,10 @@ const EMPLOYEE_API = "/auth/restaurant-admin/employee-management";
 
 const getOrderingParam = (sortBy) =>
   ({
-    newest:  "-created_at",
-    oldest:  "created_at",
-    nameAZ:  "username",
-    nameZA:  "-username",
+    newest: "-created_at",
+    oldest: "created_at",
+    nameAZ: "username",
+    nameZA: "-username",
     emailAZ: "email",
     emailZA: "-email",
   })[sortBy] ?? "-created_at";
@@ -34,42 +34,47 @@ export const fetchAdminEmployees = createAsyncThunk(
   "adminEmployees/fetch",
   async (filters, { getState, rejectWithValue }) => {
     try {
-      const cacheKey   = generateCacheKey(filters);
+      const cacheKey = generateCacheKey(filters);
       const isLoadMore = filters.currentPage > 1;
-      const cached     = getState().adminEmployees.cache[cacheKey];
+      const cached = getState().adminEmployees.cache[cacheKey];
 
       if (cached) return { ...cached, cacheKey, fromCache: true, isLoadMore };
 
       const params = {
-        page:      filters.currentPage,
+        page: filters.currentPage,
         page_size: filters.itemsPerPage,
-        ordering:  getOrderingParam(filters.sortBy),
+        ordering: getOrderingParam(filters.sortBy),
       };
 
-      if (filters.searchQuery?.trim())    params.search    = filters.searchQuery.trim();
-      if (filters.role !== "all")         params.role      = filters.role;
-      if (filters.activeStatus !== "all") params.is_active = filters.activeStatus;
+      if (filters.searchQuery?.trim())
+        params.search = filters.searchQuery.trim();
+      if (filters.role !== "all") params.role = filters.role;
+      if (filters.activeStatus !== "all")
+        params.is_active = filters.activeStatus;
 
       const res = await axiosClient.get(`${EMPLOYEE_API}/`, { params });
 
       const filteredResults = (res.data.results ?? []).filter(
-        (emp) => emp.role !== "super-admin"
+        (emp) => emp.role !== "super-admin",
       );
 
       return {
-        results:   filteredResults,
-        count:     res.data.count ?? 0,
-        next:      res.data.next  ?? null,
+        results: filteredResults,
+        count: res.data.count ?? 0,
+        next: res.data.next ?? null,
         cacheKey,
         fromCache: false,
         isLoadMore,
       };
     } catch (err) {
       return rejectWithValue(
-        err.response?.data?.detail ?? "Failed to fetch employees"
+        err.response?.data?.error ??
+          err.response?.data?.detail ??
+          err.message ??
+          "Failed to fetch employees",
       );
     }
-  }
+  },
 );
 
 export const createAdminEmployee = createAsyncThunk(
@@ -77,21 +82,30 @@ export const createAdminEmployee = createAsyncThunk(
   async (data, { rejectWithValue }) => {
     try {
       const backendData = {
-        first_name:      data.first_name,
-        email:         data.email,
+        first_name: data.first_name,
+        email: data.email,
         mobile_number: data.phone_number,
-        role:          data.role,
-        is_active:     data.is_active,
-        password:      data.password,
+        role: data.role,
+        is_active: data.is_active,
       };
-      if (!backendData.password) delete backendData.password;
 
-      const res = await axiosClient.post(`${EMPLOYEE_API}/`, backendData);
+      // Include password only when provided.
+      if (data.password?.trim()) {
+        backendData.password = data.password;
+      }
+      const res = await axiosClient.post(EMPLOYEE_API, backendData);
+
       return res.data;
     } catch (err) {
+      console.error(
+        "CREATE EMPLOYEE ERROR:",
+        err.response?.status,
+        err.response?.data,
+      );
+
       return rejectWithValue(err.response?.data ?? "Failed to create employee");
     }
-  }
+  },
 );
 
 export const updateAdminEmployee = createAsyncThunk(
@@ -113,13 +127,13 @@ export const updateAdminEmployee = createAsyncThunk(
 
       const res = await axiosClient.patch(
         `${EMPLOYEE_API}/${publicId}/`,
-        backendData
+        backendData,
       );
       return res.data;
     } catch (err) {
       return rejectWithValue(err.response?.data ?? "Failed to update employee");
     }
-  }
+  },
 );
 
 export const deleteAdminEmployee = createAsyncThunk(
@@ -131,7 +145,7 @@ export const deleteAdminEmployee = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(err.response?.data ?? "Failed to delete employee");
     }
-  }
+  },
 );
 
 /* =========================================================
@@ -139,11 +153,11 @@ export const deleteAdminEmployee = createAsyncThunk(
 ========================================================= */
 
 export const initialEmployeeFilters = {
-  searchQuery:  "",
-  role:         "all",
+  searchQuery: "",
+  role: "all",
   activeStatus: "all",
-  sortBy:       "newest",
-  currentPage:  1,
+  sortBy: "newest",
+  currentPage: 1,
   itemsPerPage: 20,
 };
 
@@ -153,7 +167,7 @@ export const initialEmployeeFilters = {
 
 const mutationPending = (s, { meta }) => {
   s.success = null;
-  s.error   = null;
+  s.error = null;
   if (meta?.arg?.publicId) s.mutating[meta.arg.publicId] = true;
 };
 
@@ -176,17 +190,17 @@ const mutationRejected = (s, { payload, meta }) => {
 const adminEmployeeSlice = createSlice({
   name: "adminEmployees",
   initialState: {
-    employees:    [],
-    filters:      initialEmployeeFilters,
-    pagination:   { totalItems: 0, hasNext: false },
-    cache:        {},
-    loading:      false,   // true only on FIRST load (no employees yet)
-    isRefreshing: false,   // true on search/filter change — keeps existing cards visible
-    loadingMore:  false,
-    error:        null,
-    success:      null,
-    fetched:      false,
-    mutating:     {},
+    employees: [],
+    filters: initialEmployeeFilters,
+    pagination: { totalItems: 0, hasNext: false },
+    cache: {},
+    loading: false, // true only on FIRST load (no employees yet)
+    isRefreshing: false, // true on search/filter change — keeps existing cards visible
+    loadingMore: false,
+    error: null,
+    success: null,
+    fetched: false,
+    mutating: {},
   },
 
   reducers: {
@@ -196,17 +210,17 @@ const adminEmployeeSlice = createSlice({
       state.cache = {};
     },
     setEmployeeRoleFilter(state, { payload }) {
-      state.filters.role        = payload;
+      state.filters.role = payload;
       state.filters.currentPage = 1;
       state.cache = {};
     },
     setEmployeeActiveFilter(state, { payload }) {
       state.filters.activeStatus = payload;
-      state.filters.currentPage  = 1;
+      state.filters.currentPage = 1;
       state.cache = {};
     },
     setEmployeeSortBy(state, { payload }) {
-      state.filters.sortBy      = payload;
+      state.filters.sortBy = payload;
       state.filters.currentPage = 1;
       state.cache = {};
     },
@@ -215,15 +229,15 @@ const adminEmployeeSlice = createSlice({
     },
     resetEmployeeFilters(state) {
       state.filters = initialEmployeeFilters;
-      state.cache   = {};
+      state.cache = {};
     },
     invalidateEmployees(state) {
       state.fetched = false;
-      state.cache   = {};
+      state.cache = {};
     },
     clearEmployeeMessages(state) {
       state.success = null;
-      state.error   = null;
+      state.error = null;
     },
     clearEmployeeError(state) {
       state.error = null;
@@ -247,12 +261,13 @@ const adminEmployeeSlice = createSlice({
         state.error = null;
       })
       .addCase(fetchAdminEmployees.fulfilled, (state, { payload }) => {
-        const { results, count, next, cacheKey, fromCache, isLoadMore } = payload;
+        const { results, count, next, cacheKey, fromCache, isLoadMore } =
+          payload;
 
-        state.loading      = false;
+        state.loading = false;
         state.isRefreshing = false;
-        state.loadingMore  = false;
-        state.fetched      = true;
+        state.loadingMore = false;
+        state.fetched = true;
 
         if (isLoadMore) {
           const seen = new Set(state.employees.map((e) => e.public_id));
@@ -270,20 +285,20 @@ const adminEmployeeSlice = createSlice({
         }
       })
       .addCase(fetchAdminEmployees.rejected, (state, { payload }) => {
-        state.loading      = false;
+        state.loading = false;
         state.isRefreshing = false;
-        state.loadingMore  = false;
-        state.error        = payload;
+        state.loadingMore = false;
+        state.error = payload;
       })
 
       /* ── CREATE ── */
       .addCase(createAdminEmployee.pending, (state) => {
         state.success = null;
-        state.error   = null;
+        state.error = null;
       })
       .addCase(createAdminEmployee.fulfilled, (state, { payload }) => {
         state.employees.unshift(payload);
-        state.cache   = {};
+        state.cache = {};
         state.success = `Employee ${payload.username} added successfully!`;
       })
       .addCase(createAdminEmployee.rejected, (state, { payload }) => {
@@ -298,13 +313,13 @@ const adminEmployeeSlice = createSlice({
       })
 
       /* ── UPDATE ── */
-      .addCase(updateAdminEmployee.pending,   mutationPending)
+      .addCase(updateAdminEmployee.pending, mutationPending)
       .addCase(updateAdminEmployee.fulfilled, (state, { payload, meta }) => {
         const idx = state.employees.findIndex(
-          (e) => e.public_id === payload.public_id
+          (e) => e.public_id === payload.public_id,
         );
         if (idx !== -1) state.employees[idx] = payload;
-        state.cache   = {};
+        state.cache = {};
         state.success = "Employee updated successfully!";
         if (meta?.arg?.publicId) delete state.mutating[meta.arg.publicId];
       })
@@ -313,13 +328,15 @@ const adminEmployeeSlice = createSlice({
       /* ── DELETE ── */
       .addCase(deleteAdminEmployee.pending, (state, { meta }) => {
         state.success = null;
-        state.error   = null;
+        state.error = null;
         if (meta?.arg) state.mutating[meta.arg] = true;
       })
       .addCase(deleteAdminEmployee.fulfilled, (state, { payload }) => {
-        state.employees = state.employees.filter((e) => e.public_id !== payload);
-        state.cache     = {};
-        state.success   = "Employee removed successfully!";
+        state.employees = state.employees.filter(
+          (e) => e.public_id !== payload,
+        );
+        state.cache = {};
+        state.success = "Employee removed successfully!";
         delete state.mutating[payload];
       })
       .addCase(deleteAdminEmployee.rejected, (state, { payload, meta }) => {
@@ -358,13 +375,13 @@ export default adminEmployeeSlice.reducer;
    SELECTORS
 ========================================================= */
 
-export const selectAdminEmployees       = (s) => s.adminEmployees.employees;
-export const selectEmployeeFilters      = (s) => s.adminEmployees.filters;
-export const selectEmployeePagination   = (s) => s.adminEmployees.pagination;
-export const selectEmployeeLoading      = (s) => s.adminEmployees.loading;
-export const selectEmployeeRefreshing   = (s) => s.adminEmployees.isRefreshing;
-export const selectEmployeeLoadingMore  = (s) => s.adminEmployees.loadingMore;
-export const selectEmployeeError        = (s) => s.adminEmployees.error;
-export const selectEmployeeSuccess      = (s) => s.adminEmployees.success;
-export const selectEmployeeFetched      = (s) => s.adminEmployees.fetched;
-export const selectEmployeeMutating     = (s) => s.adminEmployees.mutating;
+export const selectAdminEmployees = (s) => s.adminEmployees.employees;
+export const selectEmployeeFilters = (s) => s.adminEmployees.filters;
+export const selectEmployeePagination = (s) => s.adminEmployees.pagination;
+export const selectEmployeeLoading = (s) => s.adminEmployees.loading;
+export const selectEmployeeRefreshing = (s) => s.adminEmployees.isRefreshing;
+export const selectEmployeeLoadingMore = (s) => s.adminEmployees.loadingMore;
+export const selectEmployeeError = (s) => s.adminEmployees.error;
+export const selectEmployeeSuccess = (s) => s.adminEmployees.success;
+export const selectEmployeeFetched = (s) => s.adminEmployees.fetched;
+export const selectEmployeeMutating = (s) => s.adminEmployees.mutating;

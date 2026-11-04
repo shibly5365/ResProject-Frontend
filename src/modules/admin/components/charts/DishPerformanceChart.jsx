@@ -33,7 +33,19 @@ function getTodayIST() {
 
 // ─── Stable sub-components ───────────────────────────────────────────────────
 
+  const getRevenueNumber = (value) => {
+  const amount = Number(value?.$numberDecimal ?? value ?? 0);
+  return Number.isFinite(amount) ? amount : 0;
+};
+
+const formatRevenue = (value) => {
+  return getRevenueNumber(value).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+};
 const StatsBar = memo(({ count, totalQty, totalRevenue }) => (
+
   <div className="flex-none grid grid-cols-3 px-4 py-3 bg-gray-50/50 dark:bg-gray-800/40 border-b border-gray-100 dark:border-gray-800">
     <div className="text-center">
       <p className="text-[9px] uppercase text-gray-400 font-bold">Dishes</p>
@@ -47,7 +59,7 @@ const StatsBar = memo(({ count, totalQty, totalRevenue }) => (
       <p className="text-[9px] uppercase text-gray-400 font-bold">Revenue</p>
       <div className="flex items-center justify-center text-emerald-500">
         <IndianRupee size={10} className="mt-0.5" />
-        <p className="text-sm font-black leading-tight">{totalRevenue.toLocaleString("en-IN")}</p>
+        <p className="text-sm font-black leading-tight">{formatRevenue(totalRevenue)}</p>
       </div>
     </div>
   </div>
@@ -95,6 +107,7 @@ const RankingList = memo(({ dishes, selectedDate }) => {
       </div>
     );
   }
+
   return dishes.map((dish, idx) => (
     <div
       key={dish.dish_id}
@@ -121,7 +134,7 @@ const RankingList = memo(({ dishes, selectedDate }) => {
         <div className="flex items-center text-emerald-600 dark:text-emerald-400">
           <IndianRupee size={10} />
           <span className="text-xs font-black">
-            {dish.total_revenue.toLocaleString("en-IN")}
+           {formatRevenue(dish.total_revenue)}
           </span>
         </div>
         <span className="text-[8px] text-slate-400 uppercase font-bold tracking-tighter">
@@ -158,7 +171,7 @@ const DishPerformanceChart = memo(() => {
   }, []);
 
   const dishes = data?.top_5_dishes || [];
-
+  
   // ── Chart ─────────────────────────────────────────────────
   const chartData = useMemo(
     () => ({
@@ -206,10 +219,14 @@ const DishPerformanceChart = memo(() => {
   );
 
   // ── Derived stats ─────────────────────────────────────────
-  const totalRevenue = useMemo(
-    () => dishes.reduce((sum, d) => sum + (d.total_revenue || 0), 0),
-    [dishes]
-  );
+const totalRevenue = useMemo(
+  () =>
+    dishes.reduce(
+      (sum, dish) => sum + getRevenueNumber(dish.total_revenue),
+      0
+    ),
+  [dishes]
+);
   const totalQty = useMemo(
     () => dishes.reduce((sum, d) => sum + (d.total_quantity || 0), 0),
     [dishes]

@@ -31,6 +31,19 @@ export default function WaiterLayout() {
   const [orderAlert, setOrderAlert] = useState(null);
   const audioRef = useRef(null);
 
+  // REST refresh keeps waiter queues current if the legacy WebSocket endpoint
+  // is unavailable or a live event is missed.
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+    const refreshQueues = () => {
+      dispatch(fetchOrdersToAccept());
+      dispatch(fetchReadyOrders());
+    };
+    refreshQueues();
+    const timer = window.setInterval(refreshQueues, 15000);
+    return () => window.clearInterval(timer);
+  }, [dispatch, isAuthenticated]);
+
   const closePopup = useCallback(() => {
     setOrderAlert(null);
     if (audioRef.current) {
@@ -44,7 +57,6 @@ export default function WaiterLayout() {
   // -----------------------------------------------------
   const handleSessionUpdate = useCallback(
     (data) => {
-      console.log("📡 Table session update:", data);
       dispatch(updateTableSession(data));
     },
     [dispatch],

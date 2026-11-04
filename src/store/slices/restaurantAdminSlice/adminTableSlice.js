@@ -4,6 +4,34 @@ import axiosClient from "../../../api/axiosClient";
 /* =========================================================
    HELPERS
 ========================================================= */
+const normalizeZone = (zone) => ({
+  id: zone.id ?? zone._id ?? null,
+  public_id: zone.public_id ?? zone.publicId ?? null,
+  restaurant_id: zone.restaurant_id ?? zone.restaurantId ?? null,
+  name: zone.name ?? "",
+  description: zone.description ?? "",
+  is_active: zone.is_active ?? zone.isActive ?? true,
+  created_at: zone.created_at ?? zone.createdAt ?? null,
+  updated_at: zone.updated_at ?? zone.updatedAt ?? null,
+});
+
+const normalizeTable = (table) => ({
+  id: table.id ?? table._id ?? null,
+  public_id: table.public_id ?? table.publicId ?? null,
+  restaurant_id: table.restaurant_id ?? table.restaurantId ?? null,
+  table_number: table.table_number ?? table.tableNumber ?? "",
+  capacity: table.capacity ?? 0,
+  table_type: table.table_type ?? table.tableType ?? "standard",
+  zone_id: table.zone_id ?? table.zoneId?._id ?? table.zoneId ?? null,
+  zone_public_id: table.zone_public_id ?? table.zoneId?.publicId ?? null,
+  zone_name: table.zone_name ?? table.zoneId?.name ?? null,
+  is_active: table.is_active ?? table.isActive ?? true,
+  is_occupied: table.is_occupied ?? table.isOccupied ?? false,
+  is_reserved_manual:
+    table.is_reserved_manual ?? table.isReservedManual ?? false,
+  created_at: table.created_at ?? table.createdAt ?? null,
+  updated_at: table.updated_at ?? table.updatedAt ?? null,
+});
 
 const getOrderingParam = (sortBy) =>
   ({
@@ -36,11 +64,19 @@ export const fetchAdminZones = createAsyncThunk(
   "adminTables/fetchZones",
   async (_, { rejectWithValue }) => {
     try {
-      const res = await axiosClient.get("/auth/restaurant-admin/zones/");
-      return res.data.results ?? res.data;
+      const res = await axiosClient.get("/auth/restaurant-admin/zones");
+
+      const zones = Array.isArray(res.data)
+        ? res.data
+        : (res.data?.results ?? []);
+
+      return zones.map(normalizeZone);
     } catch (err) {
       return rejectWithValue({
-        message: err.response?.data?.detail || "Failed to fetch zones",
+        message:
+          err.response?.data?.error ??
+          err.response?.data?.detail ??
+          "Failed to fetch zones",
       });
     }
   },
@@ -48,18 +84,20 @@ export const fetchAdminZones = createAsyncThunk(
 
 export const createAdminZone = createAsyncThunk(
   "adminTables/createZone",
-  async (payload, { rejectWithValue }) => {
+  async (zoneData, { rejectWithValue }) => {
     try {
-      const res = await axiosClient.post(
-        "/auth/restaurant-admin/zones/",
-        payload,
-      );
-      return res.data;
+      const res = await axiosClient.post("/auth/restaurant-admin/zones", {
+        name: zoneData.name.trim(),
+        description: zoneData.description ?? "",
+      });
+
+      return res.data.results?.[0] ?? res.data;
     } catch (err) {
       return rejectWithValue({
         message:
-          err.response?.data?.detail ||
-          err.response?.data ||
+          err.response?.data?.error ??
+          err.response?.data?.detail ??
+          err.message ??
           "Failed to create zone",
       });
     }
@@ -71,19 +109,21 @@ export const updateAdminZone = createAsyncThunk(
   async ({ publicId, data }, { rejectWithValue }) => {
     try {
       const res = await axiosClient.patch(
-        `/auth/restaurant-admin/zones/${publicId}/`,
-        data,
+        `/auth/restaurant-admin/zones/${publicId}`,
+        data
       );
-      return res.data;
+
+      return normalizeZone(res.data.result ?? res.data);
     } catch (err) {
       return rejectWithValue({
         message:
-          err.response?.data?.detail ||
-          err.response?.data ||
+          err.response?.data?.error ??
+          err.response?.data?.detail ??
+          err.message ??
           "Failed to update zone",
       });
     }
-  },
+  }
 );
 
 export const deleteAdminZone = createAsyncThunk(
@@ -286,7 +326,7 @@ const adminTableSlice = createSlice({
     isRefreshing: false, // true on search/filter re-fetch — keeps cards visible
     loadingMore: false,
     fetched: false, // true once the first successful fetch completes
-    zoneFeched :false,
+    zoneFeched: false,
     error: null,
     tableSuccess: null,
     tableError: null,
@@ -349,7 +389,7 @@ const adminTableSlice = createSlice({
       .addCase(fetchAdminZones.fulfilled, (s, { payload }) => {
         s.zonesLoading = false;
         s.zones = payload;
-        s.zoneFeched = true
+        s.zoneFeched = true;
       })
       .addCase(fetchAdminZones.rejected, (s, { payload }) => {
         s.zonesLoading = false;
@@ -373,11 +413,19 @@ const adminTableSlice = createSlice({
         updateAdminZone.pending,
         mutationPending("zoneSuccess", "zoneError"),
       )
-      .addCase(updateAdminZone.fulfilled, (s, { payload }) => {
-        const idx = s.zones.findIndex((z) => z.public_id === payload.public_id);
-        if (idx !== -1) s.zones[idx] = payload;
-        s.zoneSuccess = "Zone updated successfully!";
+
+      .addCase(updateAdminZone.fulfilled, (state, { payload }) => {
+        const index = state.zones.findIndex(
+          (zone) => zone.public_id === payload.public_id,
+        );
+
+        if (index !== -1) {
+          state.zones[index] = payload;
+        }
+
+        state.zoneSuccess = "Zone updated successfully!";
       })
+
       .addCase(
         updateAdminZone.rejected,
         mutationRejected("zoneError", "Failed to update zone"),
@@ -404,7 +452,7 @@ const adminTableSlice = createSlice({
       .addCase(fetchAdminTableStats.fulfilled, (s, { payload }) => {
         s.statsLoading = false;
         s.stats = payload;
-        s.fetched = true
+        s.fetched = true;
       })
       .addCase(fetchAdminTableStats.rejected, (s, { payload }) => {
         s.statsLoading = false;
@@ -415,7 +463,7 @@ const adminTableSlice = createSlice({
       .addCase(fetchAdminTables.pending, (s, { meta }) => {
         // 🟢 FIX 3: Optional chaining here prevents the crash!
         const page = meta.arg?.currentPage || 1;
-        
+
         if (page > 1) {
           s.loadingMore = true;
         } else if (s.fetched) {

@@ -66,7 +66,7 @@ export const fetchWaiterMenuDishes = createAsyncThunk(
       }
 
       const params = buildQueryParams(filters);
-      const res = await axiosClient.get("/menu/waiter/dishes/", { params });
+      const res = await axiosClient.get("/menu/waiter/dishes", { params });
 
       return {
         results: res.data.results || [],

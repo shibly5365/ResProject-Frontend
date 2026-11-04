@@ -6,7 +6,7 @@ export const fetchNotifications = createAsyncThunk(
   "notifications/fetch",
   async (_, { rejectWithValue }) => {
     try {
-      const res = await axiosClient.get("/notification/customer/");
+      const res = await axiosClient.get("/notification/customer");
       return res.data;
     } catch (err) {
       return rejectWithValue(err.response?.data || "Fetch failed");
@@ -19,7 +19,7 @@ export const markNotificationRead = createAsyncThunk(
   "notifications/markRead",
   async (id, { rejectWithValue }) => {
     try {
-      await axiosClient.patch(`/notification/customer/${id}/read/`);
+      await axiosClient.patch(`/notification/${id}/read`);
       return id;
     } catch (err) {
       return rejectWithValue(err.response?.data || "Mark read failed");

@@ -11,7 +11,7 @@ const MONITORS = [
     title: "API Services",
     baseURL: import.meta.env.VITE_API_URL,
     services: [
-      { name: "API Gateway", path: "/gateway/health/" },
+      { name: "API Gateway", path: "/health" },
       { name: "Auth", path: "/auth/health/" },
       { name: "Menu", path: "/menu/health/" },
       { name: "Cart", path: "/cart/health/" },

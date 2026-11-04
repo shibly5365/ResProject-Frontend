@@ -40,7 +40,16 @@ export default function UserHome() {
   const dishLoading = useAppSelector(selectHomeLoading);
   const homeFetched = useAppSelector(selectHomeFetched);
 
-  const recommendations = useAppSelector(selectRecommendations);
+  const recommendationsData = useAppSelector(selectRecommendations);
+
+const recommendations = Array.isArray(recommendationsData)
+  ? recommendationsData
+  : Array.isArray(recommendationsData?.recommended) &&
+      recommendationsData.recommended.length > 0
+    ? recommendationsData.recommended
+    : Array.isArray(recommendationsData?.popular)
+      ? recommendationsData.popular
+      : [];
   const recommendationsLoading = useAppSelector(selectRecommendationsLoading);
   const recommendationsFetched = useAppSelector(selectRecommendationsFetched);
 

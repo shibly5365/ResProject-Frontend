@@ -7,7 +7,8 @@ const buildQueryParams = (filters) => {
     page_size: filters.itemsPerPage,
   };
   if (filters.zone) params.zone = filters.zone;
-  if (filters.status && filters.status !== "all") params.status = filters.status;
+  if (filters.status && filters.status !== "all")
+    params.status = filters.status;
   if (filters.search?.trim()) params.search = filters.search.trim();
   if (filters.tableType) params.table_type = filters.tableType;
   return params;
@@ -18,7 +19,7 @@ export const fetchWaiterTables = createAsyncThunk(
   async (filters, thunkApi) => {
     try {
       const params = buildQueryParams(filters);
-      const res = await axiosClient.get("/auth/waiter/table/", { params });
+      const res = await axiosClient.get("/auth/waiter/tables", { params });
       return {
         results: res.data.results || res.data || [],
         count: res.data.count || res.data.length || 0,
@@ -126,14 +127,18 @@ const waiterTablesSlice = createSlice({
 
         if (isLoadMore) {
           const existingIds = new Set(state.tables.map((t) => t.public_id));
-          const newTables = results.filter((t) => !existingIds.has(t.public_id));
+          const newTables = results.filter(
+            (t) => !existingIds.has(t.public_id),
+          );
           state.tables = [...state.tables, ...newTables];
         } else {
           state.tables = results;
         }
 
         state.pagination.totalItems = count;
-        state.pagination.totalPages = Math.ceil(count / state.filters.itemsPerPage);
+        state.pagination.totalPages = Math.ceil(
+          count / state.filters.itemsPerPage,
+        );
         state.pagination.hasNext = !!next;
         state.pagination.hasPrevious = !!previous;
       })

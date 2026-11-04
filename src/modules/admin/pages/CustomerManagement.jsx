@@ -49,17 +49,17 @@ import {
 const fmtDate = (iso) =>
   iso
     ? new Date(iso).toLocaleDateString([], {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    })
     : "—";
 const fmtTime = (iso) =>
   iso
     ? new Date(iso).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      })
+      hour: "2-digit",
+      minute: "2-digit",
+    })
     : "";
 const timeAgo = (iso) => {
   if (!iso) return "";
@@ -109,8 +109,8 @@ const Avatar = ({ customer }) => {
    STATS STRIP — matches ReviewManagement StatsStrip exactly
 ================================================================ */
 const StatsStrip = ({ customers, totalItems }) => {
-  const active = customers.filter((c) => c.is_active).length;
-  const blocked = customers.filter((c) => !c.is_active).length;
+  const active = customers.filter((c) => c.isActive).length;
+  const blocked = customers.filter((c) => !c.isActive).length;
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mb-6">
       {[
@@ -144,10 +144,9 @@ const FilterPill = ({ label, active, onClick }) => (
   <button
     onClick={onClick}
     className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all whitespace-nowrap
-      ${
-        active
-          ? "bg-violet-600 text-white border-violet-600"
-          : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-violet-400 dark:hover:border-violet-600 bg-white dark:bg-slate-800/60"
+      ${active
+        ? "bg-violet-600 text-white border-violet-600"
+        : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-violet-400 dark:hover:border-violet-600 bg-white dark:bg-slate-800/60"
       }`}
   >
     {label}
@@ -369,30 +368,45 @@ const OrdersDrawer = ({ customer, onClose }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!customer?.public_id) return;
+    if (!customer?.publicId) return;
 
     const fetchOrders = async () => {
       setLoading(true);
+
       try {
         const res = await axiosClient.get(
-          `/order/restaurant-admin/customer/${customer.public_id}/`,
+          `/order/restaurant-admin/customer/${customer.publicId}/`,
         );
 
-        setOrders(res.data?.orders || []);
+        setOrders(res.data?.orders ?? []);
       } catch (err) {
-        console.error("Error fetching orders:", err);
+        console.error(
+          "Error fetching orders:",
+          err.response?.data || err.message,
+        );
+        setOrders([]);
       } finally {
         setLoading(false);
       }
     };
 
     fetchOrders();
-  }, [customer]);
+  }, [customer?.publicId]);
+  
 
   if (!customer) return null;
   const fullName =
-    [customer.first_name, customer.last_name].filter(Boolean).join(" ") ||
+    [customer.firstName, customer.lastName].filter(Boolean).join(" ") ||
     "Unknown";
+      const formatAmount = (value) => {
+    const amount =
+      typeof value === "object" && value !== null
+        ? value.$numberDecimal ?? value.toString()
+        : value;
+
+    return Number(amount ?? 0).toFixed(2);
+  };
+
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -446,16 +460,16 @@ const OrdersDrawer = ({ customer, onClose }) => {
           ) : (
             orders.map((order) => (
               <div
-                key={order.order_id}
+                key={order.publicId}
                 className="border border-slate-100 dark:border-slate-700/50 rounded-2xl p-4 bg-slate-50/50 dark:bg-slate-800/40"
               >
                 <div className="flex justify-between items-start mb-3">
                   <div>
                     <span className="text-[10px] font-mono text-slate-400 block">
-                      {order.order_id}
+                      {order.publicId}
                     </span>
                     <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                      {new Date(order.created_at).toLocaleDateString()}
+                      {new Date(order.createdAt).toLocaleDateString()}
                     </span>
                   </div>
                   <span
@@ -466,20 +480,20 @@ const OrdersDrawer = ({ customer, onClose }) => {
                 </div>
 
                 <div className="space-y-3">
-                  {order.items.map((item, idx) => (
-                    <div key={idx} className="flex gap-3 items-center">
+                  {order.items.map((item) => (
+                    <div  key={item.itemId || item.dishId || idx}className="flex gap-3 items-center">
                       <img
-                        src={item.image}
-                        alt={item.name}
+                        src={item.imageUrl}
+                        alt={item.dishName}
                         className="w-10 h-10 rounded-lg object-cover bg-white"
                       />
                       <div className="flex-1">
                         <p className="text-xs font-medium text-slate-800 dark:text-slate-200 leading-tight">
-                          {item.name}
+                          {item.dishName}
                         </p>
                         <p className="text-[10px] text-slate-400">
-                          Qty: {item.quantity} • {order.currency}{" "}
-                          {item.unit_price}
+                          ty: {item.quantity} · {order.currency}{" "}
+                          {formatAmount(item.unitPrice)}
                         </p>
                       </div>
                     </div>
@@ -488,10 +502,10 @@ const OrdersDrawer = ({ customer, onClose }) => {
 
                 <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center">
                   <span className="text-[11px] text-slate-400">
-                    {order.table?.zone_name} • {order.table?.table_number}
+                    {order.zoneName} • {order.tableNumber}
                   </span>
                   <span className="text-sm font-black text-slate-900 dark:text-white">
-                    {order.currency} {order.total}
+                    {order.currency} {formatAmount(order.total)}
                   </span>
                 </div>
               </div>
@@ -509,6 +523,7 @@ const OrdersDrawer = ({ customer, onClose }) => {
 
 
 const CartDrawer = ({ customer, onClose }) => {
+
   const [cart, setCart] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -548,7 +563,7 @@ const CartDrawer = ({ customer, onClose }) => {
         {/* Cart List */}
         <div className="flex-1 overflow-y-auto p-6">
           {loading ? (
-             <div className="flex justify-center py-10 text-slate-400 text-xs italic">Checking cart...</div>
+            <div className="flex justify-center py-10 text-slate-400 text-xs italic">Checking cart...</div>
           ) : !cart || cart.items.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-slate-400 gap-3">
               <ShoppingCart size={32} className="opacity-20" />
@@ -557,12 +572,12 @@ const CartDrawer = ({ customer, onClose }) => {
             </div>
           ) : (
             <div className="space-y-4">
-               {cart.items.map((item, idx) => (
-                 <div key={idx} className="flex justify-between items-center border-b border-slate-100 dark:border-slate-700 pb-3">
-                    <div className="text-xs font-bold dark:text-white">{item.name} <span className="text-slate-400">x{item.quantity}</span></div>
-                    <div className="text-xs font-mono">₹{item.total}</div>
-                 </div>
-               ))}
+              {cart.items.map((item, idx) => (
+                <div key={idx} className="flex justify-between items-center border-b border-slate-100 dark:border-slate-700 pb-3">
+                  <div className="text-xs font-bold dark:text-white">{item.name} <span className="text-slate-400">x{item.quantity}</span></div>
+                  <div className="text-xs font-mono">₹{item.total}</div>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -601,7 +616,7 @@ const CustomerRow = ({
 }) => {
   const [expanded, setExpanded] = useState(false);
   const fullName =
-    [customer.first_name, customer.last_name].filter(Boolean).join(" ") ||
+    [customer.firstName, customer.lastName].filter(Boolean).join(" ") ||
     "Unknown";
   const email = customer.email || "";
 
@@ -613,7 +628,7 @@ const CustomerRow = ({
           <Avatar customer={customer} />
           <span
             className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-[#1e293b]
-            ${customer.is_active ? "bg-emerald-500" : "bg-slate-400 dark:bg-slate-500"}`}
+            ${customer.isActive ? "bg-emerald-500" : "bg-slate-400 dark:bg-slate-500"}`}
           />
         </div>
 
@@ -624,7 +639,7 @@ const CustomerRow = ({
               {fullName}
             </span>
             <span className="text-[9px] font-mono text-slate-500 dark:text-slate-600 bg-slate-100 dark:bg-slate-700/60 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-600/50 leading-none">
-              {customer.public_id?.slice(0, 16)}…
+              {customer.publicId?.slice(0, 16)}…
             </span>
           </div>
           {email && (
@@ -635,10 +650,10 @@ const CustomerRow = ({
               </span>
             </div>
           )}
-          {customer.mobile_number && (
+          {customer.mobileNumber && (
             <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400 dark:text-slate-500 mt-0.5">
               <Phone size={10} className="flex-shrink-0" />
-              {customer.mobile_number}
+              {customer.mobileNumber}
             </div>
           )}
           {email.length > 28 && (
@@ -658,14 +673,14 @@ const CustomerRow = ({
         {/* Joined date — same position as ReviewRow date column */}
         <div className="hidden lg:flex flex-col items-end flex-shrink-0 w-28">
           <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 leading-none">
-            {fmtDate(customer.created_at)}
+            {fmtDate(customer.createdAt)}
           </span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 leading-none">
-            {fmtTime(customer.created_at)}
+            {fmtTime(customer.createdAt)}
           </span>
           <span className="text-[9px] text-slate-300 dark:text-slate-600 mt-0.5 leading-none flex items-center gap-0.5">
             <Clock size={8} />
-            {timeAgo(customer.created_at)}
+            {timeAgo(customer.createdAt)}
           </span>
         </div>
 
@@ -673,16 +688,15 @@ const CustomerRow = ({
         <div className="flex-shrink-0">
           <div
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase border
-            ${
-              customer.is_active
+            ${customer.isActive
                 ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-700/40"
                 : "bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-700/30"
-            }`}
+              }`}
           >
             <span
-              className={`w-1.5 h-1.5 rounded-full ${customer.is_active ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`}
+              className={`w-1.5 h-1.5 rounded-full ${customer.isActive ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`}
             />
-            {customer.is_active ? "Active" : "Blocked"}
+            {customer.isActive ? "Active" : "Blocked"}
           </div>
         </div>
 
@@ -709,15 +723,14 @@ const CustomerRow = ({
           {/* Restrict/Restore — hover-reveal, mirrors ReviewRow delete button */}
           <button
             onClick={() => onStatusAction(customer)}
-            title={customer.is_active ? "Restrict" : "Restore"}
+            title={customer.isActive ? "Restrict" : "Restore"}
             className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-all opacity-0 group-hover:opacity-100
-              ${
-                customer.is_active
-                  ? "border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-900/20 text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/40"
-                  : "border-emerald-200 dark:border-emerald-800/50 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40"
+              ${customer.isActive
+                ? "border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-900/20 text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/40"
+                : "border-emerald-200 dark:border-emerald-800/50 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40"
               }`}
           >
-            {customer.is_active ? <UserX size={13} /> : <UserCheck size={13} />}
+            {customer.isActive ? <UserX size={13} /> : <UserCheck size={13} />}
           </button>
         </div>
       </div>
@@ -799,11 +812,12 @@ const CustomerManagement = () => {
   );
 
   const handleConfirmed = async () => {
+
     if (!confirmTarget) return;
     await dispatch(
       updateCustomerStatus({
-        publicId: confirmTarget.public_id,
-        isActive: !confirmTarget.is_active,
+        publicId: confirmTarget.publicId,
+        isActive: !confirmTarget.isActive,
       }),
     );
     setConfirmTarget(null);
@@ -825,6 +839,8 @@ const CustomerManagement = () => {
     (filters.searchQuery ? 1 : 0);
 
   const isFiltered = activeFilterCount > 0;
+
+
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#0f172a] p-4 lg:p-8 transition-colors duration-300">
@@ -902,10 +918,9 @@ const CustomerManagement = () => {
           <button
             onClick={() => setShowFilters((v) => !v)}
             className={`relative p-3 rounded-2xl border transition-all
-              ${
-                showFilters || activeFilterCount > 0
-                  ? "bg-violet-50 dark:bg-violet-500/10 border-violet-300 dark:border-violet-600/50 text-violet-600 dark:text-violet-400"
-                  : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800/60"
+              ${showFilters || activeFilterCount > 0
+                ? "bg-violet-50 dark:bg-violet-500/10 border-violet-300 dark:border-violet-600/50 text-violet-600 dark:text-violet-400"
+                : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800/60"
               }`}
           >
             <SlidersHorizontal size={20} />
@@ -1085,8 +1100,8 @@ const CustomerManagement = () => {
         {/* Body */}
         {loading ? (
           <div>
-            {[...Array(6)].map((_, i) => (
-              <RowSkeleton key={i} />
+            {[...Array(6)].map((_, publicId) => (
+              <RowSkeleton key={publicId} />
             ))}
           </div>
         ) : customers.length === 0 ? (
@@ -1097,7 +1112,7 @@ const CustomerManagement = () => {
           >
             {customers.map((customer, i) => (
               <div
-                key={customer.public_id}
+                key={customer.publicId}
                 ref={i === customers.length - 1 ? lastRowRef : null}
               >
                 <CustomerRow

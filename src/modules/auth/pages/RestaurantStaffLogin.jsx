@@ -30,11 +30,12 @@ export default function RestaurantStaffLogin() {
   const handleSubmit = async (values, { setSubmitting }) => {
     setError(null);
     setLoading(true);
+    console.log("STAFF LOGIN FORM SUBMITTED", values.username);
 
     try {
       const result = await dispatch(
         loginStaff({
-          user_name: values.username,
+          loginId: values.username,
           password: values.password,
         })
       ).unwrap();

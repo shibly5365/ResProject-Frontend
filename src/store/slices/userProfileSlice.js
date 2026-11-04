@@ -13,38 +13,46 @@ export const fetchUserProfile = createAsyncThunk(
       return res.data;
     } catch (err) {
       return thunkApi.rejectWithValue(
-        err.response?.data || { message: "Failed to fetch user profile" }
+        err.response?.data || { message: "Failed to fetch user profile" },
       );
     }
-  }
+  },
 );
 
 export const updateUserProfile = createAsyncThunk(
   "userProfile/updateProfile",
   async (profileData, thunkApi) => {
     try {
-      const res = await axiosClient.patch("/auth/customer/profile/", profileData);
+      const res = await axiosClient.patch(
+        "/auth/customer/profile/",
+        profileData,
+      );
       return res.data.data;
     } catch (err) {
       return thunkApi.rejectWithValue(
-        err.response?.data || { message: "Failed to update profile" }
+        err.response?.data || { message: "Failed to update profile" },
       );
     }
-  }
+  },
 );
 
 export const checkMobileAvailability = createAsyncThunk(
   "userProfile/checkMobile",
   async (mobile_number, thunkApi) => {
     try {
-      const res = await axiosClient.post("/auth/customer/profile/check-mobile/", { mobile_number });
+      const res = await axiosClient.post(
+        "/auth/customer/profile/check-mobile/",
+        { mobile_number },
+      );
       return res.data; // returns { available: true/false, message: "..." }
     } catch (err) {
       return thunkApi.rejectWithValue(
-        err.response?.data || { message: "Failed to check mobile availability" }
+        err.response?.data || {
+          message: "Failed to check mobile availability",
+        },
       );
     }
-  }
+  },
 );
 
 // ✅ NEW: Thunk for updating mobile number via Firebase
@@ -52,28 +60,34 @@ export const updateMobileWithFirebase = createAsyncThunk(
   "userProfile/updateMobile",
   async (payload, thunkApi) => {
     try {
-      const res = await axiosClient.post("/auth/customer/profile/change-mobile/", payload);
-      return res.data.data; 
+      const res = await axiosClient.post(
+        "/auth/customer/profile/change-mobile/",
+        payload,
+      );
+      return res.data.data;
     } catch (err) {
       return thunkApi.rejectWithValue(
-        err.response?.data || { message: "Failed to verify and update mobile" }
+        err.response?.data || { message: "Failed to verify and update mobile" },
       );
     }
-  }
+  },
 );
 
 export const createAddress = createAsyncThunk(
   "userProfile/createAddress",
   async (addressData, thunkApi) => {
     try {
-      const res = await axiosClient.post("/auth/customer/addresses/", addressData);
+      const res = await axiosClient.post(
+        "/auth/customer/addresses/",
+        addressData,
+      );
       return res.data.data;
     } catch (err) {
       return thunkApi.rejectWithValue(
-        err.response?.data || { message: "Failed to create address" }
+        err.response?.data || { message: "Failed to create address" },
       );
     }
-  }
+  },
 );
 
 /* =========================
@@ -157,16 +171,23 @@ const userProfileSlice = createSlice({
       })
       .addCase(createAddress.fulfilled, (state, action) => {
         state.isAddingAddress = false;
+
         const newAddress = action.payload;
-        if (state.profile) {
-          if (newAddress.is_default) {
-            state.profile.addresses = state.profile.addresses.map(addr => ({
-              ...addr,
-              is_default: false
-            }));
-          }
-          state.profile.addresses.push(newAddress);
+
+        if (!state.profile) return;
+
+        if (!Array.isArray(state.profile.addresses)) {
+          state.profile.addresses = [];
         }
+
+        if (newAddress.is_default) {
+          state.profile.addresses = state.profile.addresses.map((address) => ({
+            ...address,
+            is_default: false,
+          }));
+        }
+
+        state.profile.addresses.push(newAddress);
       })
       .addCase(createAddress.rejected, (state, action) => {
         state.isAddingAddress = false;

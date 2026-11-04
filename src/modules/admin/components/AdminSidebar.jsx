@@ -20,6 +20,8 @@ import {
   Settings,
   BellDotIcon
 } from "lucide-react";
+import { confirmLogout } from "../../../utils/confirmLogout";
+import toast from "react-hot-toast";
 
 /* ─────────────────────────────────────────────
    NAV CONFIG (Categorized to match Super Admin)
@@ -87,21 +89,22 @@ export default function AdminSidebar({ isExpanded }) {
     }
   };
 
-  const handleLogout = async () => {
-    if (!window.confirm("Do you want to logout?")) return;
+  const handleLogout = () => {
+    confirmLogout(async () => {
+      try {
+        const resultAction = await dispatch(logoutUser());
 
-    try {
-      const resultAction = await dispatch(logoutUser());
-      
-      if (logoutUser.fulfilled.match(resultAction)) {
-        navigate("/", { replace: true });
-      } else {
-        console.error("Logout failed:", resultAction.payload);
-        alert("Logout failed. Please try again.");
+        if (logoutUser.fulfilled.match(resultAction)) {
+          navigate("/", { replace: true });
+        } else {
+          console.error("Logout failed:", resultAction.payload);
+          toast.error("Logout failed. Please try again.");
+        }
+      } catch (error) {
+        console.error("Unexpected logout error:", error);
+        toast.error("Something went wrong. Please try again.");
       }
-    } catch (error) {
-      console.error("Unexpected error:", error);
-    }
+    });
   };
 
   return (
@@ -180,18 +183,16 @@ export default function AdminSidebar({ isExpanded }) {
                     to={link.path}
                     className={`flex items-center h-9 rounded-lg transition-all duration-200
                       overflow-hidden group
-                      ${
-                        isActive
-                          ? "bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 shadow-sm"
-                          : "text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-violet-600 dark:hover:text-violet-400"
+                      ${isActive
+                        ? "bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 shadow-sm"
+                        : "text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-violet-600 dark:hover:text-violet-400"
                       }`}
                   >
                     <div
                       className={`w-9 h-9 flex items-center justify-center flex-shrink-0 transition-colors
-                        ${
-                          isActive
-                            ? "text-violet-700 dark:text-violet-300"
-                            : "group-hover:text-violet-600 dark:group-hover:text-violet-400"
+                        ${isActive
+                          ? "text-violet-700 dark:text-violet-300"
+                          : "group-hover:text-violet-600 dark:group-hover:text-violet-400"
                         }`}
                     >
                       {link.icon}

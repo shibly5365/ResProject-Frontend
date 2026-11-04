@@ -88,9 +88,11 @@ function StatBadge({ label, value, accent }) {
    MAIN
 ───────────────────────────────────────── */
 const OrderStatusChart = memo(({ data, loading }) => {
+  
+  
   const [activeTab, setActiveTab] = useState("kitchen");
 
-  const total = data?.total_orders ?? 0;
+  const total = data.total_orders ?? 0;
   const active = data?.active_orders ?? 0;
   const completed = data?.completed ?? 0;
   const cancelled = data?.cancelled ?? 0;
